@@ -1,0 +1,159 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌
+from Rattle.core.specs.Numbers.Int use Fits, shifted_left, shifted_right, signed, unsigned, wrapped
+from RattleGenerated.Prelude use List, bit_xor, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
+from native.List use get_or
+
+abbrev pub nbmask32 : ℕ
+nbmask32 = 2863311530
+
+abbrev pub nbmask64 : ℕ
+nbmask64 = 12297829382473034410
+
+-- Negabinary bijection specs (width-parameterized and concrete 32/64-bit)
+
+abbrev pub int2uint_w : (bits mask : ℕ) → ℤ → ℕ
+int2uint_w bits mask x = bit_xor ((unsigned bits x + mask) % 2 ^ bits) mask
+
+abbrev pub uint2int_w : (bits mask : ℕ) → ℕ → ℤ
+uint2int_w bits mask u = signed bits ((bit_xor u mask + 2 ^ bits - mask) % 2 ^ bits)
+
+abbrev pub int2uint_32 : ℤ → ℕ
+int2uint_32 = int2uint_w 32 nbmask32
+
+abbrev pub uint2int_32 : ℕ → ℤ
+uint2int_32 = uint2int_w 32 nbmask32
+
+abbrev pub int2uint_64 : ℤ → ℕ
+int2uint_64 = int2uint_w 64 nbmask64
+
+abbrev pub uint2int_64 : ℕ → ℤ
+uint2int_64 = uint2int_w 64 nbmask64
+
+-- Modular reversible Lorenzo lifting specs (exact over Z / 2^bits Z)
+
+abbrev pub mod_sub : (m a b : ℕ) → ℕ
+mod_sub m a b = (a + m - b) % m
+
+abbrev pub mod_add : (m a b : ℕ) → ℕ
+mod_add m a b = (a + b) % m
+
+abbrev pub rev_fwd_lift4_mod : (bits : ℕ) → ℕ × ℕ × ℕ × ℕ → ℕ × ℕ × ℕ × ℕ
+rev_fwd_lift4_mod bits v =
+    let m = 2 ^ bits in
+    let x = v.0 in
+    let y0 = v.1 in
+    let z0 = v.2 in
+    let w0 = v.3 in
+    let w1 = mod_sub m w0 z0 in
+    let z1 = mod_sub m z0 y0 in
+    let y1 = mod_sub m y0 x in
+    let w2 = mod_sub m w1 z1 in
+    let z2 = mod_sub m z1 y1 in
+    let w3 = mod_sub m w2 z2 in
+    (x, y1, z2, w3)
+
+abbrev pub rev_inv_lift4_mod : (bits : ℕ) → ℕ × ℕ × ℕ × ℕ → ℕ × ℕ × ℕ × ℕ
+rev_inv_lift4_mod bits v =
+    let m = 2 ^ bits in
+    let x = v.0 in
+    let y0 = v.1 in
+    let z0 = v.2 in
+    let w0 = v.3 in
+    let w1 = mod_add m w0 z0 in
+    let z1 = mod_add m z0 y0 in
+    let w2 = mod_add m w1 z1 in
+    let y1 = mod_add m y0 x in
+    let z2 = mod_add m z1 y1 in
+    let w3 = mod_add m w2 z2 in
+    (x, y1, z2, w3)
+
+abbrev pub rev_fwd_lift4_s : (bits : ℕ) → ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+rev_fwd_lift4_s bits v =
+    let r = rev_fwd_lift4_mod bits (unsigned bits v.0, unsigned bits v.1, unsigned bits v.2, unsigned bits v.3) in
+    (signed bits r.0, signed bits r.1, signed bits r.2, signed bits r.3)
+
+abbrev pub rev_inv_lift4_s : (bits : ℕ) → ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+rev_inv_lift4_s bits v =
+    let r = rev_inv_lift4_mod bits (unsigned bits v.0, unsigned bits v.1, unsigned bits v.2, unsigned bits v.3) in
+    (signed bits r.0, signed bits r.1, signed bits r.2, signed bits r.3)
+
+-- Lossy near-orthogonal lifting specs (exact Z algebra + bit-exact wrapping machine specs)
+
+abbrev pub fwd_lift4_z : ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+fwd_lift4_z v =
+    let x0 = v.0 in
+    let y0 = v.1 in
+    let z0 = v.2 in
+    let w0 = v.3 in
+    let x1 = shifted_right (x0 +ℤ w0) 1 in
+    let w1 = w0 -ℤ x1 in
+    let z1 = shifted_right (z0 +ℤ y0) 1 in
+    let y1 = y0 -ℤ z1 in
+    let x2 = shifted_right (x1 +ℤ z1) 1 in
+    let z2 = z1 -ℤ x2 in
+    let w2 = shifted_right (w1 +ℤ y1) 1 in
+    let y2 = y1 -ℤ w2 in
+    let w3 = w2 +ℤ shifted_right y2 1 in
+    let y3 = y2 -ℤ shifted_right w3 1 in
+    (x2, y3, z2, w3)
+
+abbrev pub inv_lift4_z : ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+inv_lift4_z v =
+    let x0 = v.0 in
+    let y0 = v.1 in
+    let z0 = v.2 in
+    let w0 = v.3 in
+    let y1 = y0 +ℤ shifted_right w0 1 in
+    let w1 = w0 -ℤ shifted_right y1 1 in
+    let y2 = y1 +ℤ w1 in
+    let w2 = pos 2 *ℤ w1 -ℤ y2 in
+    let z1 = z0 +ℤ x0 in
+    let x1 = pos 2 *ℤ x0 -ℤ z1 in
+    let y3 = y2 +ℤ z1 in
+    let z2 = pos 2 *ℤ z1 -ℤ y3 in
+    let w3 = w2 +ℤ x1 in
+    let x2 = pos 2 *ℤ x1 -ℤ w3 in
+    (x2, y3, z2, w3)
+
+abbrev pub fwd_lift4_w : (bits : ℕ) → ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+fwd_lift4_w bits v =
+    let x0 = v.0 in
+    let y0 = v.1 in
+    let z0 = v.2 in
+    let w0 = v.3 in
+    let x1 = shifted_right (wrapped bits (x0 +ℤ w0)) 1 in
+    let w1 = wrapped bits (w0 -ℤ x1) in
+    let z1 = shifted_right (wrapped bits (z0 +ℤ y0)) 1 in
+    let y1 = wrapped bits (y0 -ℤ z1) in
+    let x2 = shifted_right (wrapped bits (x1 +ℤ z1)) 1 in
+    let z2 = wrapped bits (z1 -ℤ x2) in
+    let w2 = shifted_right (wrapped bits (w1 +ℤ y1)) 1 in
+    let y2 = wrapped bits (y1 -ℤ w2) in
+    let w3 = wrapped bits (w2 +ℤ shifted_right y2 1) in
+    let y3 = wrapped bits (y2 -ℤ shifted_right w3 1) in
+    (x2, y3, z2, w3)
+
+abbrev pub inv_lift4_w : (bits : ℕ) → ℤ × ℤ × ℤ × ℤ → ℤ × ℤ × ℤ × ℤ
+inv_lift4_w bits v =
+    let m = 2 ^ bits in
+    let x0 = unsigned bits v.0 in
+    let y0 = unsigned bits v.1 in
+    let z0 = unsigned bits v.2 in
+    let w0 = unsigned bits v.3 in
+    let y1 = mod_add m y0 (unsigned bits (shifted_right (signed bits w0) 1)) in
+    let w1 = mod_sub m w0 (unsigned bits (shifted_right (signed bits y1) 1)) in
+    let y2 = mod_add m y1 w1 in
+    let w2 = mod_sub m ((w1 * 2) % m) y2 in
+    let z1 = mod_add m z0 x0 in
+    let x1 = mod_sub m ((x0 * 2) % m) z1 in
+    let y3 = mod_add m y2 z1 in
+    let z2 = mod_sub m ((z1 * 2) % m) y3 in
+    let w3 = mod_add m w2 x1 in
+    let x2 = mod_sub m ((x1 * 2) % m) w3 in
+    (signed bits x2, signed bits y3, signed bits z2, signed bits w3)
+
+abbrev pub quad_of : List ℤ → ℤ × ℤ × ℤ × ℤ
+quad_of xs = (get_or xs 0 (pos 0), get_or xs 1 (pos 0), get_or xs 2 (pos 0), get_or xs 3 (pos 0))
+
+abbrev pub quad_u_of : List ℕ → ℕ × ℕ × ℕ × ℕ
+quad_u_of xs = (get_or xs 0 0, get_or xs 1 0, get_or xs 2 0, get_or xs 3 0)

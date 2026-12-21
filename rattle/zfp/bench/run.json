@@ -1,0 +1,335 @@
+{
+  "cpu": "AMD Ryzen 9 7900X3D 12-Core Processor",
+  "logical_cpu": 0,
+  "rounds": 15,
+  "seed": 42,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "git_commit": "14de1df4f05202a6ff4996af5f0cdbc3d378bc7e",
+  "library_so_sha256": "68f584b9fce16a0301b1b3e49d4c782531a0f0fecc3805ed28736da70a7cfbda",
+  "parity_bytes": 448792,
+  "parity_sha256": "af7a1a9d2b062d9c3c2d1df50dc4def3a103b3f66999023d02be015acafae7ca",
+  "summary": {
+    "d1_f32_rate8_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 37.94,
+        "p99_ns_per_block": 51.672,
+        "min_ns_per_block": 37.499,
+        "median_mb_per_s": 421.71
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 29.768,
+        "p99_ns_per_block": 44.091,
+        "min_ns_per_block": 29.394,
+        "median_mb_per_s": 537.5
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 31.229,
+        "p99_ns_per_block": 46.141,
+        "min_ns_per_block": 30.936,
+        "median_mb_per_s": 512.34
+      },
+      "rattle_opt_speedup": 1.215,
+      "backport_speedup": 1.275,
+      "backport_capture_pct": 121.8
+    },
+    "d1_f32_rate8_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 29.852,
+        "p99_ns_per_block": 38.76,
+        "min_ns_per_block": 29.262,
+        "median_mb_per_s": 535.98
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 23.291,
+        "p99_ns_per_block": 37.926,
+        "min_ns_per_block": 22.834,
+        "median_mb_per_s": 686.96
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 25.832,
+        "p99_ns_per_block": 38.187,
+        "min_ns_per_block": 25.447,
+        "median_mb_per_s": 619.4
+      },
+      "rattle_opt_speedup": 1.156,
+      "backport_speedup": 1.282,
+      "backport_capture_pct": 163.2
+    },
+    "d1_f32_rev_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 68.131,
+        "p99_ns_per_block": 94.253,
+        "min_ns_per_block": 65.875,
+        "median_mb_per_s": 234.84
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 42.0,
+        "p99_ns_per_block": 72.589,
+        "min_ns_per_block": 41.553,
+        "median_mb_per_s": 380.95
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 48.781,
+        "p99_ns_per_block": 75.628,
+        "min_ns_per_block": 48.116,
+        "median_mb_per_s": 328.0
+      },
+      "rattle_opt_speedup": 1.397,
+      "backport_speedup": 1.622,
+      "backport_capture_pct": 135.0
+    },
+    "d1_f32_rev_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 90.479,
+        "p99_ns_per_block": 115.748,
+        "min_ns_per_block": 85.952,
+        "median_mb_per_s": 176.84
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 47.409,
+        "p99_ns_per_block": 93.58,
+        "min_ns_per_block": 46.691,
+        "median_mb_per_s": 337.49
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 44.708,
+        "p99_ns_per_block": 68.38,
+        "min_ns_per_block": 44.027,
+        "median_mb_per_s": 357.88
+      },
+      "rattle_opt_speedup": 2.024,
+      "backport_speedup": 1.908,
+      "backport_capture_pct": 94.1
+    },
+    "d1_f64_acc_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 50.722,
+        "p99_ns_per_block": 79.737,
+        "min_ns_per_block": 49.707,
+        "median_mb_per_s": 630.89
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 38.531,
+        "p99_ns_per_block": 67.021,
+        "min_ns_per_block": 38.145,
+        "median_mb_per_s": 830.51
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 41.359,
+        "p99_ns_per_block": 46.891,
+        "min_ns_per_block": 40.895,
+        "median_mb_per_s": 773.71
+      },
+      "rattle_opt_speedup": 1.226,
+      "backport_speedup": 1.316,
+      "backport_capture_pct": 130.2
+    },
+    "d1_f64_acc_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 47.441,
+        "p99_ns_per_block": 66.383,
+        "min_ns_per_block": 46.503,
+        "median_mb_per_s": 674.51
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 42.096,
+        "p99_ns_per_block": 83.957,
+        "min_ns_per_block": 41.733,
+        "median_mb_per_s": 760.16
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 40.269,
+        "p99_ns_per_block": 50.797,
+        "min_ns_per_block": 39.794,
+        "median_mb_per_s": 794.65
+      },
+      "rattle_opt_speedup": 1.178,
+      "backport_speedup": 1.127,
+      "backport_capture_pct": 74.5
+    },
+    "d1_f32_rate8_65k_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 51.886,
+        "p99_ns_per_block": 84.076,
+        "min_ns_per_block": 51.229,
+        "median_mb_per_s": 308.37
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 39.378,
+        "p99_ns_per_block": 56.953,
+        "min_ns_per_block": 38.979,
+        "median_mb_per_s": 406.32
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 41.008,
+        "p99_ns_per_block": 46.703,
+        "min_ns_per_block": 40.488,
+        "median_mb_per_s": 390.17
+      },
+      "rattle_opt_speedup": 1.265,
+      "backport_speedup": 1.318,
+      "backport_capture_pct": 115.0
+    },
+    "d1_f32_rate8_65k_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 49.313,
+        "p99_ns_per_block": 76.796,
+        "min_ns_per_block": 48.575,
+        "median_mb_per_s": 324.45
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 31.791,
+        "p99_ns_per_block": 50.233,
+        "min_ns_per_block": 31.308,
+        "median_mb_per_s": 503.29
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 33.873,
+        "p99_ns_per_block": 42.15,
+        "min_ns_per_block": 33.388,
+        "median_mb_per_s": 472.35
+      },
+      "rattle_opt_speedup": 1.456,
+      "backport_speedup": 1.551,
+      "backport_capture_pct": 113.5
+    },
+    "d2_f32_prec16_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 116.442,
+        "p99_ns_per_block": 207.212,
+        "min_ns_per_block": 112.463,
+        "median_mb_per_s": 549.63
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 108.436,
+        "p99_ns_per_block": 183.21,
+        "min_ns_per_block": 107.067,
+        "median_mb_per_s": 590.21
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 107.293,
+        "p99_ns_per_block": 114.211,
+        "min_ns_per_block": 105.539,
+        "median_mb_per_s": 596.5
+      },
+      "rattle_opt_speedup": 1.085,
+      "backport_speedup": 1.074,
+      "backport_capture_pct": 87.5
+    },
+    "d2_f32_prec16_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 111.068,
+        "p99_ns_per_block": 240.875,
+        "min_ns_per_block": 108.305,
+        "median_mb_per_s": 576.22
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 73.51,
+        "p99_ns_per_block": 130.712,
+        "min_ns_per_block": 72.3,
+        "median_mb_per_s": 870.63
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 70.717,
+        "p99_ns_per_block": 82.823,
+        "min_ns_per_block": 69.964,
+        "median_mb_per_s": 905.02
+      },
+      "rattle_opt_speedup": 1.571,
+      "backport_speedup": 1.511,
+      "backport_capture_pct": 93.1
+    },
+    "d2_f64_acc_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 121.584,
+        "p99_ns_per_block": 232.026,
+        "min_ns_per_block": 120.486,
+        "median_mb_per_s": 1052.77
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 118.763,
+        "p99_ns_per_block": 214.224,
+        "min_ns_per_block": 116.654,
+        "median_mb_per_s": 1077.77
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 123.243,
+        "p99_ns_per_block": 178.506,
+        "min_ns_per_block": 121.545,
+        "median_mb_per_s": 1038.6
+      },
+      "rattle_opt_speedup": 0.987,
+      "backport_speedup": 1.024,
+      "backport_capture_pct": 100.0
+    },
+    "d2_f64_acc_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 144.475,
+        "p99_ns_per_block": 281.703,
+        "min_ns_per_block": 143.515,
+        "median_mb_per_s": 885.97
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 86.814,
+        "p99_ns_per_block": 167.016,
+        "min_ns_per_block": 85.589,
+        "median_mb_per_s": 1474.41
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 87.956,
+        "p99_ns_per_block": 92.465,
+        "min_ns_per_block": 87.139,
+        "median_mb_per_s": 1455.28
+      },
+      "rattle_opt_speedup": 1.643,
+      "backport_speedup": 1.664,
+      "backport_capture_pct": 102.0
+    },
+    "d2_f32_rev_enc": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 167.263,
+        "p99_ns_per_block": 322.541,
+        "min_ns_per_block": 164.821,
+        "median_mb_per_s": 382.63
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 148.837,
+        "p99_ns_per_block": 266.909,
+        "min_ns_per_block": 146.163,
+        "median_mb_per_s": 430.0
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 151.798,
+        "p99_ns_per_block": 155.288,
+        "min_ns_per_block": 150.415,
+        "median_mb_per_s": 421.61
+      },
+      "rattle_opt_speedup": 1.102,
+      "backport_speedup": 1.124,
+      "backport_capture_pct": 119.1
+    },
+    "d2_f32_rev_dec": {
+      "gedk-rust-orig": {
+        "median_ns_per_block": 230.621,
+        "p99_ns_per_block": 482.213,
+        "min_ns_per_block": 227.866,
+        "median_mb_per_s": 277.51
+      },
+      "gedk-rust-backport": {
+        "median_ns_per_block": 117.627,
+        "p99_ns_per_block": 214.438,
+        "min_ns_per_block": 116.078,
+        "median_mb_per_s": 544.09
+      },
+      "gedk-rattle-opt": {
+        "median_ns_per_block": 118.076,
+        "p99_ns_per_block": 127.55,
+        "min_ns_per_block": 116.624,
+        "median_mb_per_s": 542.02
+      },
+      "rattle_opt_speedup": 1.953,
+      "backport_speedup": 1.961,
+      "backport_capture_pct": 100.4
+    }
+  }
+}

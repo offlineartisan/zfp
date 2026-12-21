@@ -1,0 +1,616 @@
+//! Proved total 1D/2D ZFP lossy lifting, reversible Lorenzo lifting, and
+//! negabinary bijection (`i32`/`u32` and `i64`/`u64`) with 0-axiom AnTT proofs.
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_or };
+
+pub const NBMASK_U32: u32 = 0xaaaa_aaaa;
+pub const NBMASK_U64: u64 = 0xaaaa_aaaa_aaaa_aaaa;
+
+// ---------------------------------------------------------------------------
+// Negabinary bijection (`int2uint` / `uint2int`)
+// ---------------------------------------------------------------------------
+
+#[inline]
+pub fn int2uint_i32(x: i32) -> u32
+    ensures exact { result ≡ specs.int2uint_32 x }
+{
+    x.cast_unsigned().wrapping_add(NBMASK_U32) ^ NBMASK_U32
+}
+
+#[inline]
+pub fn uint2int_u32(x: u32) -> i32
+    ensures exact { result ≡ specs.uint2int_32 x }
+{
+    (x ^ NBMASK_U32).wrapping_sub(NBMASK_U32).cast_signed()
+}
+
+#[inline]
+pub fn int2uint_i64(x: i64) -> u64
+    ensures exact { result ≡ specs.int2uint_64 x }
+{
+    x.cast_unsigned().wrapping_add(NBMASK_U64) ^ NBMASK_U64
+}
+
+#[inline]
+pub fn uint2int_u64(x: u64) -> i64
+    ensures exact { result ≡ specs.uint2int_64 x }
+{
+    (x ^ NBMASK_U64).wrapping_sub(NBMASK_U64).cast_signed()
+}
+
+/// Verified compiled bijection witnesses (direct roundtrip proof on Rattle fns).
+pub fn negabinary_roundtrip_i32(x: i32) -> i32
+    ensures inverse { result ≡ x }
+{
+    uint2int_u32(int2uint_i32(x))
+}
+
+pub fn negabinary_roundtrip_u32(u: u32) -> u32
+    ensures inverse { result ≡ u }
+{
+    int2uint_i32(uint2int_u32(u))
+}
+
+pub fn negabinary_roundtrip_i64(x: i64) -> i64
+    ensures inverse { result ≡ x }
+{
+    uint2int_u64(int2uint_i64(x))
+}
+
+pub fn negabinary_roundtrip_u64(u: u64) -> u64
+    ensures inverse { result ≡ u }
+{
+    int2uint_i64(uint2int_u64(u))
+}
+
+// ---------------------------------------------------------------------------
+// Lossy 4-element lifting transforms (`fwd_lift` / `inv_lift`)
+// ---------------------------------------------------------------------------
+
+#[inline]
+pub fn fwd_lift4_i32(x0: i32, y0: i32, z0: i32, w0: i32) -> (i32, i32, i32, i32)
+    ensures exact { result ≡ specs.fwd_lift4_w 32 (x0, y0, z0, w0) }
+{
+    let mut x = x0;
+    let mut y = y0;
+    let mut z = z0;
+    let mut w = w0;
+
+    x = x.wrapping_add(w) >> 1;
+    w = w.wrapping_sub(x);
+    z = z.wrapping_add(y) >> 1;
+    y = y.wrapping_sub(z);
+    x = x.wrapping_add(z) >> 1;
+    z = z.wrapping_sub(x);
+    w = w.wrapping_add(y) >> 1;
+    y = y.wrapping_sub(w);
+    w = w.wrapping_add(y >> 1);
+    y = y.wrapping_sub(w >> 1);
+
+    (x, y, z, w)
+}
+
+#[inline]
+pub fn inv_lift4_i32(x0: i32, y0: i32, z0: i32, w0: i32) -> (i32, i32, i32, i32)
+    ensures exact { result ≡ specs.inv_lift4_w 32 (x0, y0, z0, w0) }
+{
+    let mut x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    y = y.wrapping_add((w.cast_signed() >> 1).cast_unsigned());
+    w = w.wrapping_sub((y.cast_signed() >> 1).cast_unsigned());
+    y = y.wrapping_add(w);
+    w = w.wrapping_shl(1);
+    w = w.wrapping_sub(y);
+    z = z.wrapping_add(x);
+    x = x.wrapping_shl(1);
+    x = x.wrapping_sub(z);
+    y = y.wrapping_add(z);
+    z = z.wrapping_shl(1);
+    z = z.wrapping_sub(y);
+    w = w.wrapping_add(x);
+    x = x.wrapping_shl(1);
+    x = x.wrapping_sub(w);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+#[inline]
+pub fn fwd_lift4_i64(x0: i64, y0: i64, z0: i64, w0: i64) -> (i64, i64, i64, i64)
+    ensures exact { result ≡ specs.fwd_lift4_w 64 (x0, y0, z0, w0) }
+{
+    let mut x = x0;
+    let mut y = y0;
+    let mut z = z0;
+    let mut w = w0;
+
+    x = x.wrapping_add(w) >> 1;
+    w = w.wrapping_sub(x);
+    z = z.wrapping_add(y) >> 1;
+    y = y.wrapping_sub(z);
+    x = x.wrapping_add(z) >> 1;
+    z = z.wrapping_sub(x);
+    w = w.wrapping_add(y) >> 1;
+    y = y.wrapping_sub(w);
+    w = w.wrapping_add(y >> 1);
+    y = y.wrapping_sub(w >> 1);
+
+    (x, y, z, w)
+}
+
+#[inline]
+pub fn inv_lift4_i64(x0: i64, y0: i64, z0: i64, w0: i64) -> (i64, i64, i64, i64)
+    ensures exact { result ≡ specs.inv_lift4_w 64 (x0, y0, z0, w0) }
+{
+    let mut x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    y = y.wrapping_add((w.cast_signed() >> 1).cast_unsigned());
+    w = w.wrapping_sub((y.cast_signed() >> 1).cast_unsigned());
+    y = y.wrapping_add(w);
+    w = w.wrapping_shl(1);
+    w = w.wrapping_sub(y);
+    z = z.wrapping_add(x);
+    x = x.wrapping_shl(1);
+    x = x.wrapping_sub(z);
+    y = y.wrapping_add(z);
+    z = z.wrapping_shl(1);
+    z = z.wrapping_sub(y);
+    w = w.wrapping_add(x);
+    x = x.wrapping_shl(1);
+    x = x.wrapping_sub(w);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+// ---------------------------------------------------------------------------
+// Reversible 4-element Lorenzo lifting (`rev_fwd_lift` / `rev_inv_lift`)
+// ---------------------------------------------------------------------------
+
+#[inline]
+pub fn rev_fwd_lift4_i32(x0: i32, y0: i32, z0: i32, w0: i32) -> (i32, i32, i32, i32)
+    ensures exact { result ≡ specs.rev_fwd_lift4_s 32 (x0, y0, z0, w0) }
+{
+    let x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    w = w.wrapping_sub(z);
+    z = z.wrapping_sub(y);
+    y = y.wrapping_sub(x);
+    w = w.wrapping_sub(z);
+    z = z.wrapping_sub(y);
+    w = w.wrapping_sub(z);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+#[inline]
+pub fn rev_inv_lift4_i32(x0: i32, y0: i32, z0: i32, w0: i32) -> (i32, i32, i32, i32)
+    ensures exact { result ≡ specs.rev_inv_lift4_s 32 (x0, y0, z0, w0) }
+{
+    let x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    w = w.wrapping_add(z);
+    z = z.wrapping_add(y);
+    w = w.wrapping_add(z);
+    y = y.wrapping_add(x);
+    z = z.wrapping_add(y);
+    w = w.wrapping_add(z);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+#[inline]
+pub fn rev_fwd_lift4_i64(x0: i64, y0: i64, z0: i64, w0: i64) -> (i64, i64, i64, i64)
+    ensures exact { result ≡ specs.rev_fwd_lift4_s 64 (x0, y0, z0, w0) }
+{
+    let x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    w = w.wrapping_sub(z);
+    z = z.wrapping_sub(y);
+    y = y.wrapping_sub(x);
+    w = w.wrapping_sub(z);
+    z = z.wrapping_sub(y);
+    w = w.wrapping_sub(z);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+#[inline]
+pub fn rev_inv_lift4_i64(x0: i64, y0: i64, z0: i64, w0: i64) -> (i64, i64, i64, i64)
+    ensures exact { result ≡ specs.rev_inv_lift4_s 64 (x0, y0, z0, w0) }
+{
+    let x = x0.cast_unsigned();
+    let mut y = y0.cast_unsigned();
+    let mut z = z0.cast_unsigned();
+    let mut w = w0.cast_unsigned();
+
+    w = w.wrapping_add(z);
+    z = z.wrapping_add(y);
+    w = w.wrapping_add(z);
+    y = y.wrapping_add(x);
+    z = z.wrapping_add(y);
+    w = w.wrapping_add(z);
+
+    (x.cast_signed(), y.cast_signed(), z.cast_signed(), w.cast_signed())
+}
+
+/// Verified compiled reversible lifting roundtrip witnesses.
+pub fn rev_lift_roundtrip_i32(x: i32, y: i32, z: i32, w: i32) -> (i32, i32, i32, i32)
+    ensures inverse { result ≡ (x, y, z, w) }
+{
+    let (a, b, c, d) = rev_fwd_lift4_i32(x, y, z, w);
+    rev_inv_lift4_i32(a, b, c, d)
+}
+
+pub fn rev_lift_roundtrip_i64(x: i64, y: i64, z: i64, w: i64) -> (i64, i64, i64, i64)
+    ensures inverse { result ≡ (x, y, z, w) }
+{
+    let (a, b, c, d) = rev_fwd_lift4_i64(x, y, z, w);
+    rev_inv_lift4_i64(a, b, c, d)
+}
+
+// ---------------------------------------------------------------------------
+// 1D & 2D block transforms (`&mut [i32; 4]`, `&mut [i32; 16]`, `i64`)
+// ---------------------------------------------------------------------------
+
+#[inline]
+pub fn fwd_xform_1d_i32(p: &mut [i32; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.fwd_lift4_w 32 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = fwd_lift4_i32(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn inv_xform_1d_i32(p: &mut [i32; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.inv_lift4_w 32 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = inv_lift4_i32(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn fwd_xform_1d_i64(p: &mut [i64; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.fwd_lift4_w 64 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = fwd_lift4_i64(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn inv_xform_1d_i64(p: &mut [i64; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.inv_lift4_w 64 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = inv_lift4_i64(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn rev_fwd_xform_1d_i32(p: &mut [i32; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.rev_fwd_lift4_s 32 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = rev_fwd_lift4_i32(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn rev_inv_xform_1d_i32(p: &mut [i32; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.rev_inv_lift4_s 32 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = rev_inv_lift4_i32(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn rev_fwd_xform_1d_i64(p: &mut [i64; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.rev_fwd_lift4_s 64 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = rev_fwd_lift4_i64(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn rev_inv_xform_1d_i64(p: &mut [i64; 4])
+    ensures exact { specs.quad_of p.new ≡ specs.rev_inv_lift4_s 64 (specs.quad_of p.old) }
+{
+    let (a, b, c, d) = rev_inv_lift4_i64(p[0], p[1], p[2], p[3]);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
+    p[3] = d;
+}
+
+#[inline]
+pub fn fwd_xform_2d_i32(p: &mut [i32; 16]) {
+    let (r00, r01, r02, r03) = fwd_lift4_i32(p[0], p[1], p[2], p[3]);
+    let (r10, r11, r12, r13) = fwd_lift4_i32(p[4], p[5], p[6], p[7]);
+    let (r20, r21, r22, r23) = fwd_lift4_i32(p[8], p[9], p[10], p[11]);
+    let (r30, r31, r32, r33) = fwd_lift4_i32(p[12], p[13], p[14], p[15]);
+    let (c00, c10, c20, c30) = fwd_lift4_i32(r00, r10, r20, r30);
+    let (c01, c11, c21, c31) = fwd_lift4_i32(r01, r11, r21, r31);
+    let (c02, c12, c22, c32) = fwd_lift4_i32(r02, r12, r22, r32);
+    let (c03, c13, c23, c33) = fwd_lift4_i32(r03, r13, r23, r33);
+    p[0] = c00; p[1] = c01; p[2] = c02; p[3] = c03;
+    p[4] = c10; p[5] = c11; p[6] = c12; p[7] = c13;
+    p[8] = c20; p[9] = c21; p[10] = c22; p[11] = c23;
+    p[12] = c30; p[13] = c31; p[14] = c32; p[15] = c33;
+}
+
+#[inline]
+pub fn inv_xform_2d_i32(p: &mut [i32; 16]) {
+    let (c00, c10, c20, c30) = inv_lift4_i32(p[0], p[4], p[8], p[12]);
+    let (c01, c11, c21, c31) = inv_lift4_i32(p[1], p[5], p[9], p[13]);
+    let (c02, c12, c22, c32) = inv_lift4_i32(p[2], p[6], p[10], p[14]);
+    let (c03, c13, c23, c33) = inv_lift4_i32(p[3], p[7], p[11], p[15]);
+    let (r00, r01, r02, r03) = inv_lift4_i32(c00, c01, c02, c03);
+    let (r10, r11, r12, r13) = inv_lift4_i32(c10, c11, c12, c13);
+    let (r20, r21, r22, r23) = inv_lift4_i32(c20, c21, c22, c23);
+    let (r30, r31, r32, r33) = inv_lift4_i32(c30, c31, c32, c33);
+    p[0] = r00; p[1] = r01; p[2] = r02; p[3] = r03;
+    p[4] = r10; p[5] = r11; p[6] = r12; p[7] = r13;
+    p[8] = r20; p[9] = r21; p[10] = r22; p[11] = r23;
+    p[12] = r30; p[13] = r31; p[14] = r32; p[15] = r33;
+}
+
+#[inline]
+pub fn fwd_xform_2d_i64(p: &mut [i64; 16]) {
+    let (r00, r01, r02, r03) = fwd_lift4_i64(p[0], p[1], p[2], p[3]);
+    let (r10, r11, r12, r13) = fwd_lift4_i64(p[4], p[5], p[6], p[7]);
+    let (r20, r21, r22, r23) = fwd_lift4_i64(p[8], p[9], p[10], p[11]);
+    let (r30, r31, r32, r33) = fwd_lift4_i64(p[12], p[13], p[14], p[15]);
+    let (c00, c10, c20, c30) = fwd_lift4_i64(r00, r10, r20, r30);
+    let (c01, c11, c21, c31) = fwd_lift4_i64(r01, r11, r21, r31);
+    let (c02, c12, c22, c32) = fwd_lift4_i64(r02, r12, r22, r32);
+    let (c03, c13, c23, c33) = fwd_lift4_i64(r03, r13, r23, r33);
+    p[0] = c00; p[1] = c01; p[2] = c02; p[3] = c03;
+    p[4] = c10; p[5] = c11; p[6] = c12; p[7] = c13;
+    p[8] = c20; p[9] = c21; p[10] = c22; p[11] = c23;
+    p[12] = c30; p[13] = c31; p[14] = c32; p[15] = c33;
+}
+
+#[inline]
+pub fn inv_xform_2d_i64(p: &mut [i64; 16]) {
+    let (c00, c10, c20, c30) = inv_lift4_i64(p[0], p[4], p[8], p[12]);
+    let (c01, c11, c21, c31) = inv_lift4_i64(p[1], p[5], p[9], p[13]);
+    let (c02, c12, c22, c32) = inv_lift4_i64(p[2], p[6], p[10], p[14]);
+    let (c03, c13, c23, c33) = inv_lift4_i64(p[3], p[7], p[11], p[15]);
+    let (r00, r01, r02, r03) = inv_lift4_i64(c00, c01, c02, c03);
+    let (r10, r11, r12, r13) = inv_lift4_i64(c10, c11, c12, c13);
+    let (r20, r21, r22, r23) = inv_lift4_i64(c20, c21, c22, c23);
+    let (r30, r31, r32, r33) = inv_lift4_i64(c30, c31, c32, c33);
+    p[0] = r00; p[1] = r01; p[2] = r02; p[3] = r03;
+    p[4] = r10; p[5] = r11; p[6] = r12; p[7] = r13;
+    p[8] = r20; p[9] = r21; p[10] = r22; p[11] = r23;
+    p[12] = r30; p[13] = r31; p[14] = r32; p[15] = r33;
+}
+
+#[inline]
+pub fn rev_fwd_xform_2d_i32(p: &mut [i32; 16]) {
+    let (r00, r01, r02, r03) = rev_fwd_lift4_i32(p[0], p[1], p[2], p[3]);
+    let (r10, r11, r12, r13) = rev_fwd_lift4_i32(p[4], p[5], p[6], p[7]);
+    let (r20, r21, r22, r23) = rev_fwd_lift4_i32(p[8], p[9], p[10], p[11]);
+    let (r30, r31, r32, r33) = rev_fwd_lift4_i32(p[12], p[13], p[14], p[15]);
+    let (c00, c10, c20, c30) = rev_fwd_lift4_i32(r00, r10, r20, r30);
+    let (c01, c11, c21, c31) = rev_fwd_lift4_i32(r01, r11, r21, r31);
+    let (c02, c12, c22, c32) = rev_fwd_lift4_i32(r02, r12, r22, r32);
+    let (c03, c13, c23, c33) = rev_fwd_lift4_i32(r03, r13, r23, r33);
+    p[0] = c00; p[1] = c01; p[2] = c02; p[3] = c03;
+    p[4] = c10; p[5] = c11; p[6] = c12; p[7] = c13;
+    p[8] = c20; p[9] = c21; p[10] = c22; p[11] = c23;
+    p[12] = c30; p[13] = c31; p[14] = c32; p[15] = c33;
+}
+
+#[inline]
+pub fn rev_inv_xform_2d_i32(p: &mut [i32; 16]) {
+    let (c00, c10, c20, c30) = rev_inv_lift4_i32(p[0], p[4], p[8], p[12]);
+    let (c01, c11, c21, c31) = rev_inv_lift4_i32(p[1], p[5], p[9], p[13]);
+    let (c02, c12, c22, c32) = rev_inv_lift4_i32(p[2], p[6], p[10], p[14]);
+    let (c03, c13, c23, c33) = rev_inv_lift4_i32(p[3], p[7], p[11], p[15]);
+    let (r00, r01, r02, r03) = rev_inv_lift4_i32(c00, c01, c02, c03);
+    let (r10, r11, r12, r13) = rev_inv_lift4_i32(c10, c11, c12, c13);
+    let (r20, r21, r22, r23) = rev_inv_lift4_i32(c20, c21, c22, c23);
+    let (r30, r31, r32, r33) = rev_inv_lift4_i32(c30, c31, c32, c33);
+    p[0] = r00; p[1] = r01; p[2] = r02; p[3] = r03;
+    p[4] = r10; p[5] = r11; p[6] = r12; p[7] = r13;
+    p[8] = r20; p[9] = r21; p[10] = r22; p[11] = r23;
+    p[12] = r30; p[13] = r31; p[14] = r32; p[15] = r33;
+}
+
+#[inline]
+pub fn rev_fwd_xform_2d_i64(p: &mut [i64; 16]) {
+    let (r00, r01, r02, r03) = rev_fwd_lift4_i64(p[0], p[1], p[2], p[3]);
+    let (r10, r11, r12, r13) = rev_fwd_lift4_i64(p[4], p[5], p[6], p[7]);
+    let (r20, r21, r22, r23) = rev_fwd_lift4_i64(p[8], p[9], p[10], p[11]);
+    let (r30, r31, r32, r33) = rev_fwd_lift4_i64(p[12], p[13], p[14], p[15]);
+    let (c00, c10, c20, c30) = rev_fwd_lift4_i64(r00, r10, r20, r30);
+    let (c01, c11, c21, c31) = rev_fwd_lift4_i64(r01, r11, r21, r31);
+    let (c02, c12, c22, c32) = rev_fwd_lift4_i64(r02, r12, r22, r32);
+    let (c03, c13, c23, c33) = rev_fwd_lift4_i64(r03, r13, r23, r33);
+    p[0] = c00; p[1] = c01; p[2] = c02; p[3] = c03;
+    p[4] = c10; p[5] = c11; p[6] = c12; p[7] = c13;
+    p[8] = c20; p[9] = c21; p[10] = c22; p[11] = c23;
+    p[12] = c30; p[13] = c31; p[14] = c32; p[15] = c33;
+}
+
+#[inline]
+pub fn rev_inv_xform_2d_i64(p: &mut [i64; 16]) {
+    let (c00, c10, c20, c30) = rev_inv_lift4_i64(p[0], p[4], p[8], p[12]);
+    let (c01, c11, c21, c31) = rev_inv_lift4_i64(p[1], p[5], p[9], p[13]);
+    let (c02, c12, c22, c32) = rev_inv_lift4_i64(p[2], p[6], p[10], p[14]);
+    let (c03, c13, c23, c33) = rev_inv_lift4_i64(p[3], p[7], p[11], p[15]);
+    let (r00, r01, r02, r03) = rev_inv_lift4_i64(c00, c01, c02, c03);
+    let (r10, r11, r12, r13) = rev_inv_lift4_i64(c10, c11, c12, c13);
+    let (r20, r21, r22, r23) = rev_inv_lift4_i64(c20, c21, c22, c23);
+    let (r30, r31, r32, r33) = rev_inv_lift4_i64(c30, c31, c32, c33);
+    p[0] = r00; p[1] = r01; p[2] = r02; p[3] = r03;
+    p[4] = r10; p[5] = r11; p[6] = r12; p[7] = r13;
+    p[8] = r20; p[9] = r21; p[10] = r22; p[11] = r23;
+    p[12] = r30; p[13] = r31; p[14] = r32; p[15] = r33;
+}
+
+// ---------------------------------------------------------------------------
+// Fused lift + negabinary + frequency permutation helpers
+// ---------------------------------------------------------------------------
+
+#[inline]
+pub fn fwd_order_2d_i32(ublock: &mut [u32; 16], iblock: &[i32; 16]) {
+    ublock[0] = int2uint_i32(iblock[0]);
+    ublock[1] = int2uint_i32(iblock[1]);
+    ublock[2] = int2uint_i32(iblock[4]);
+    ublock[3] = int2uint_i32(iblock[5]);
+    ublock[4] = int2uint_i32(iblock[2]);
+    ublock[5] = int2uint_i32(iblock[8]);
+    ublock[6] = int2uint_i32(iblock[6]);
+    ublock[7] = int2uint_i32(iblock[9]);
+    ublock[8] = int2uint_i32(iblock[3]);
+    ublock[9] = int2uint_i32(iblock[12]);
+    ublock[10] = int2uint_i32(iblock[10]);
+    ublock[11] = int2uint_i32(iblock[7]);
+    ublock[12] = int2uint_i32(iblock[13]);
+    ublock[13] = int2uint_i32(iblock[11]);
+    ublock[14] = int2uint_i32(iblock[14]);
+    ublock[15] = int2uint_i32(iblock[15]);
+}
+
+#[inline]
+pub fn inv_order_2d_i32(ublock: &[u32; 16], iblock: &mut [i32; 16]) {
+    iblock[0] = uint2int_u32(ublock[0]);
+    iblock[1] = uint2int_u32(ublock[1]);
+    iblock[4] = uint2int_u32(ublock[2]);
+    iblock[5] = uint2int_u32(ublock[3]);
+    iblock[2] = uint2int_u32(ublock[4]);
+    iblock[8] = uint2int_u32(ublock[5]);
+    iblock[6] = uint2int_u32(ublock[6]);
+    iblock[9] = uint2int_u32(ublock[7]);
+    iblock[3] = uint2int_u32(ublock[8]);
+    iblock[12] = uint2int_u32(ublock[9]);
+    iblock[10] = uint2int_u32(ublock[10]);
+    iblock[7] = uint2int_u32(ublock[11]);
+    iblock[13] = uint2int_u32(ublock[12]);
+    iblock[11] = uint2int_u32(ublock[13]);
+    iblock[14] = uint2int_u32(ublock[14]);
+    iblock[15] = uint2int_u32(ublock[15]);
+}
+
+#[inline]
+pub fn fwd_order_2d_i64(ublock: &mut [u64; 16], iblock: &[i64; 16]) {
+    ublock[0] = int2uint_i64(iblock[0]);
+    ublock[1] = int2uint_i64(iblock[1]);
+    ublock[2] = int2uint_i64(iblock[4]);
+    ublock[3] = int2uint_i64(iblock[5]);
+    ublock[4] = int2uint_i64(iblock[2]);
+    ublock[5] = int2uint_i64(iblock[8]);
+    ublock[6] = int2uint_i64(iblock[6]);
+    ublock[7] = int2uint_i64(iblock[9]);
+    ublock[8] = int2uint_i64(iblock[3]);
+    ublock[9] = int2uint_i64(iblock[12]);
+    ublock[10] = int2uint_i64(iblock[10]);
+    ublock[11] = int2uint_i64(iblock[7]);
+    ublock[12] = int2uint_i64(iblock[13]);
+    ublock[13] = int2uint_i64(iblock[11]);
+    ublock[14] = int2uint_i64(iblock[14]);
+    ublock[15] = int2uint_i64(iblock[15]);
+}
+
+#[inline]
+pub fn inv_order_2d_i64(ublock: &[u64; 16], iblock: &mut [i64; 16]) {
+    iblock[0] = uint2int_u64(ublock[0]);
+    iblock[1] = uint2int_u64(ublock[1]);
+    iblock[4] = uint2int_u64(ublock[2]);
+    iblock[5] = uint2int_u64(ublock[3]);
+    iblock[2] = uint2int_u64(ublock[4]);
+    iblock[8] = uint2int_u64(ublock[5]);
+    iblock[6] = uint2int_u64(ublock[6]);
+    iblock[9] = uint2int_u64(ublock[7]);
+    iblock[3] = uint2int_u64(ublock[8]);
+    iblock[12] = uint2int_u64(ublock[9]);
+    iblock[10] = uint2int_u64(ublock[10]);
+    iblock[7] = uint2int_u64(ublock[11]);
+    iblock[13] = uint2int_u64(ublock[12]);
+    iblock[11] = uint2int_u64(ublock[13]);
+    iblock[14] = uint2int_u64(ublock[14]);
+    iblock[15] = uint2int_u64(ublock[15]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_negabinary_bijection() {
+        assert_eq!(negabinary_roundtrip_i32(0), 0);
+        assert_eq!(negabinary_roundtrip_i32(-1), -1);
+        assert_eq!(negabinary_roundtrip_i32(i32::MIN), i32::MIN);
+        assert_eq!(negabinary_roundtrip_i32(i32::MAX), i32::MAX);
+        assert_eq!(negabinary_roundtrip_u32(0xDEAD_BEEF), 0xDEAD_BEEF);
+        assert_eq!(negabinary_roundtrip_i64(i64::MIN), i64::MIN);
+        assert_eq!(negabinary_roundtrip_i64(i64::MAX), i64::MAX);
+        assert_eq!(negabinary_roundtrip_u64(0x0123_4567_89AB_CDEF), 0x0123_4567_89AB_CDEF);
+    }
+
+    #[test]
+    fn test_rev_lift_exact() {
+        let mut v = [i32::MIN, i32::MAX, -1234567, 7654321];
+        rev_fwd_xform_1d_i32(&mut v);
+        rev_inv_xform_1d_i32(&mut v);
+        assert_eq!(v[0], i32::MIN);
+        assert_eq!(v[1], i32::MAX);
+        assert_eq!(v[2], -1234567);
+        assert_eq!(v[3], 7654321);
+
+        let mut v64 = [i64::MIN, i64::MAX, -9876543210123, 1234567890123];
+        rev_fwd_xform_1d_i64(&mut v64);
+        rev_inv_xform_1d_i64(&mut v64);
+        assert_eq!(v64[0], i64::MIN);
+        assert_eq!(v64[1], i64::MAX);
+        assert_eq!(v64[2], -9876543210123);
+        assert_eq!(v64[3], 1234567890123);
+    }
+
+    #[test]
+    fn test_lossy_lift_even_exact() {
+        let mut v = [400i32, -800, 1200, -1600];
+        fwd_xform_1d_i32(&mut v);
+        inv_xform_1d_i32(&mut v);
+        assert_eq!(v[0], 400);
+        assert_eq!(v[1], -800);
+        assert_eq!(v[2], 1200);
+        assert_eq!(v[3], -1600);
+    }
+}

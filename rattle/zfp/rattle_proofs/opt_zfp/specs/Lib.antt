@@ -1,0 +1,2 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, length, pos, ℤ, ◌≡◌

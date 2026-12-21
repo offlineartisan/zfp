@@ -1,0 +1,413 @@
+//! C ABI entry points for ZFP Rattle kernels (`zfp_lift`, `zfp_bitplane`, `zfp_opt`).
+//! Slice arguments are passed as `(pointer, length)` by Rattle; no allocation crosses FFI.
+#![targets("x86_64-linux")]
+
+use zfp_bitplane::{BitReaderState, BitWriterState};
+
+// ---------------------------------------------------------------------------
+// `zfp_lift` entry points (selector: `lift`)
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_xform_1d_i32(p: &mut [i32; 4]) {
+    zfp_lift::fwd_xform_1d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_xform_1d_i32(p: &mut [i32; 4]) {
+    zfp_lift::inv_xform_1d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_fwd_xform_1d_i32(p: &mut [i32; 4]) {
+    zfp_lift::rev_fwd_xform_1d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_inv_xform_1d_i32(p: &mut [i32; 4]) {
+    zfp_lift::rev_inv_xform_1d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_xform_2d_i32(p: &mut [i32; 16]) {
+    zfp_lift::fwd_xform_2d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_xform_2d_i32(p: &mut [i32; 16]) {
+    zfp_lift::inv_xform_2d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_fwd_xform_2d_i32(p: &mut [i32; 16]) {
+    zfp_lift::rev_fwd_xform_2d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_inv_xform_2d_i32(p: &mut [i32; 16]) {
+    zfp_lift::rev_inv_xform_2d_i32(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_xform_1d_i64(p: &mut [i64; 4]) {
+    zfp_lift::fwd_xform_1d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_xform_1d_i64(p: &mut [i64; 4]) {
+    zfp_lift::inv_xform_1d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_fwd_xform_1d_i64(p: &mut [i64; 4]) {
+    zfp_lift::rev_fwd_xform_1d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_inv_xform_1d_i64(p: &mut [i64; 4]) {
+    zfp_lift::rev_inv_xform_1d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_xform_2d_i64(p: &mut [i64; 16]) {
+    zfp_lift::fwd_xform_2d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_xform_2d_i64(p: &mut [i64; 16]) {
+    zfp_lift::inv_xform_2d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_fwd_xform_2d_i64(p: &mut [i64; 16]) {
+    zfp_lift::rev_fwd_xform_2d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_rev_inv_xform_2d_i64(p: &mut [i64; 16]) {
+    zfp_lift::rev_inv_xform_2d_i64(p);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_order_2d_i32(ublock: &mut [u32; 16], iblock: &[i32; 16]) {
+    zfp_lift::fwd_order_2d_i32(ublock, iblock);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_order_2d_i32(ublock: &[u32; 16], iblock: &mut [i32; 16]) {
+    zfp_lift::inv_order_2d_i32(ublock, iblock);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_fwd_order_2d_i64(ublock: &mut [u64; 16], iblock: &[i64; 16]) {
+    zfp_lift::fwd_order_2d_i64(ublock, iblock);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_inv_order_2d_i64(ublock: &[u64; 16], iblock: &mut [i64; 16]) {
+    zfp_lift::inv_order_2d_i64(ublock, iblock);
+}
+
+// ---------------------------------------------------------------------------
+// `zfp_bitplane` isolated bit-plane coders (selector: `bitplane`)
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_encode_ints_u32(
+    out: &mut [u8],
+    word_idx: &mut usize,
+    buffer: &mut u64,
+    bits: &mut u32,
+    maxbits: u32,
+    maxprec: u32,
+    data: &[u32],
+) -> u32 {
+    if *bits >= 64 || data.len() > 64 {
+        return 0;
+    }
+    let mut st = BitWriterState { word_idx: *word_idx, buffer: *buffer, bits: *bits };
+    let used = zfp_bitplane::encode_ints_u32(out, &mut st, maxbits, maxprec, data);
+    *word_idx = st.word_idx;
+    *buffer = st.buffer;
+    *bits = st.bits;
+    used
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decode_ints_u32(
+    buf: &[u8],
+    word_idx: &mut usize,
+    buffer: &mut u64,
+    bits: &mut u32,
+    maxbits: u32,
+    maxprec: u32,
+    data: &mut [u32],
+) -> u32 {
+    if *bits > 64 || data.len() > 64 {
+        return 0;
+    }
+    let mut st = BitReaderState { word_idx: *word_idx, buffer: *buffer, bits: *bits };
+    let used = zfp_bitplane::decode_ints_u32(buf, &mut st, maxbits, maxprec, data);
+    *word_idx = st.word_idx;
+    *buffer = st.buffer;
+    *bits = st.bits;
+    used
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_encode_ints_u64(
+    out: &mut [u8],
+    word_idx: &mut usize,
+    buffer: &mut u64,
+    bits: &mut u32,
+    maxbits: u32,
+    maxprec: u32,
+    data: &[u64],
+) -> u32 {
+    if *bits >= 64 || data.len() > 64 {
+        return 0;
+    }
+    let mut st = BitWriterState { word_idx: *word_idx, buffer: *buffer, bits: *bits };
+    let used = zfp_bitplane::encode_ints_u64(out, &mut st, maxbits, maxprec, data);
+    *word_idx = st.word_idx;
+    *buffer = st.buffer;
+    *bits = st.bits;
+    used
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decode_ints_u64(
+    buf: &[u8],
+    word_idx: &mut usize,
+    buffer: &mut u64,
+    bits: &mut u32,
+    maxbits: u32,
+    maxprec: u32,
+    data: &mut [u64],
+) -> u32 {
+    if *bits > 64 || data.len() > 64 {
+        return 0;
+    }
+    let mut st = BitReaderState { word_idx: *word_idx, buffer: *buffer, bits: *bits };
+    let used = zfp_bitplane::decode_ints_u64(buf, &mut st, maxbits, maxprec, data);
+    *word_idx = st.word_idx;
+    *buffer = st.buffer;
+    *bits = st.bits;
+    used
+}
+
+// ---------------------------------------------------------------------------
+// `zfp_bitplane` + `zfp_lift` composed whole-array entrypoints (selector: `all`)
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_compress_1d_f32(
+    input: &[f32],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_bitplane::compress_1d_f32(input, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decompress_1d_f32(
+    compressed: &[u8],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f32],
+) -> usize {
+    zfp_bitplane::decompress_1d_f32(compressed, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_compress_2d_f32(
+    input: &[f32],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_bitplane::compress_2d_f32(input, nx, ny, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decompress_2d_f32(
+    compressed: &[u8],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f32],
+) -> usize {
+    zfp_bitplane::decompress_2d_f32(compressed, nx, ny, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_compress_1d_f64(
+    input: &[f64],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_bitplane::compress_1d_f64(input, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decompress_1d_f64(
+    compressed: &[u8],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f64],
+) -> usize {
+    zfp_bitplane::decompress_1d_f64(compressed, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_compress_2d_f64(
+    input: &[f64],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_bitplane::compress_2d_f64(input, nx, ny, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_decompress_2d_f64(
+    compressed: &[u8],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f64],
+) -> usize {
+    zfp_bitplane::decompress_2d_f64(compressed, nx, ny, minbits, maxbits, maxprec, minexp, output)
+}
+
+// ---------------------------------------------------------------------------
+// `zfp_opt` roofline-optimized whole-array entrypoints (selector: `opt`)
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_compress_1d_f32(
+    input: &[f32],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_opt::compress_1d_f32_opt(input, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_decompress_1d_f32(
+    compressed: &[u8],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f32],
+) -> usize {
+    zfp_opt::decompress_1d_f32_opt(compressed, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_compress_2d_f32(
+    input: &[f32],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_opt::compress_2d_f32_opt(input, nx, ny, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_decompress_2d_f32(
+    compressed: &[u8],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f32],
+) -> usize {
+    zfp_opt::decompress_2d_f32_opt(compressed, nx, ny, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_compress_1d_f64(
+    input: &[f64],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_opt::compress_1d_f64_opt(input, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_decompress_1d_f64(
+    compressed: &[u8],
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f64],
+) -> usize {
+    zfp_opt::decompress_1d_f64_opt(compressed, minbits, maxbits, maxprec, minexp, output)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_compress_2d_f64(
+    input: &[f64],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    out: &mut [u8],
+) -> usize {
+    zfp_opt::compress_2d_f64_opt(input, nx, ny, minbits, maxbits, maxprec, minexp, out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfp_rattle_opt_decompress_2d_f64(
+    compressed: &[u8],
+    nx: usize,
+    ny: usize,
+    minbits: u32,
+    maxbits: u32,
+    maxprec: u32,
+    minexp: i32,
+    output: &mut [f64],
+) -> usize {
+    zfp_opt::decompress_2d_f64_opt(compressed, nx, ny, minbits, maxbits, maxprec, minexp, output)
+}

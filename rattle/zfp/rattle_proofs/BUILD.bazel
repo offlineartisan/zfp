@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_exports", "rattle_join", "rattle_library")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+rattle_library(
+    name = "zfp_bridge",
+    deps = [
+        "//zfp/bitplane_codec:zfp_bitplane",
+        "//zfp/lift_negabinary:zfp_lift",
+        "//zfp/opt_zfp:zfp_opt",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_exports(name = "exports", crate = ":zfp_bridge")
+
+cc_binary(
+    name = "image",
+    linkshared = True,
+    # Gold labels exports as local in .gnu.version, which mold rejects.
+    linkopts = ["-fuse-ld=bfd"],
+    tags = ["manual"],
+    deps = [":exports"],
+)
+
+rattle_join(
+    name = "libzfp_rattle.so",
+    crate = ":zfp_bridge",
+    image = ":image",
+    o3 = True,
+    whole_program = True,
+)

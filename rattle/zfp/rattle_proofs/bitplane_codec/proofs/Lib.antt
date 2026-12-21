@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_powers
+from Rattle.core.specs.Lemmas.Numbers.Integers.Signed use signed as signed_rules
+from native.Bits use bit_laws
+from native.Nat use mul-le-mul_left, mul_comm
+from std.Path use ◌≡◌
+
+pub grid_idx_bound : (y x nx ny len : ℕ) → y < ny → x < nx → 0 < ny → nx ≤ len / ny → y * nx + x < len
+grid_idx_bound y x nx ny len hy hx hny hdiv =
+    let s1 : ny * nx ≤ ny * (len / ny) = mul-le-mul_left ny hdiv in
+    let s2 : ny * (len / ny) ≤ len = grind in
+    let s3 : nx * (y + 1) ≤ nx * ny = mul-le-mul_left nx omega in
+    let s4 : (y + 1) * nx ≤ ny * nx = rw (mul_comm (y + 1) nx, mul_comm ny nx) s3 in
+    let s5 : (y + 1) * nx ≡ y * nx + nx = grind in
+    omega (s1, s2, s4, s5)
+
+pub ruleset default_tactic = (auto, with_elements, with_powers, signed_rules, bit_laws, grid_idx_bound)

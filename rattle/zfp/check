@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FLOW_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$FLOW_DIR/../.." && pwd)"
+ORACLE_DIR="$FLOW_DIR/oracle"
+GEDK_APP="$FLOW_DIR/gedk_app"
+PROTOTYPES="$REPO_ROOT/prototypes"
+
+CASES=(
+    d1_f32_rate8
+    d1_f32_rev
+    d1_f64_acc
+    d2_f32_prec16
+    d1_f32_edge
+    d1_f32_65k
+)
+
+echo "=== 1. Zero-axiom & proof integrity check (prototypes/zfp/) ==="
+if grep -RnE '^\s*(axiom\b|unproved\b|admit\b)|proved\s*=\s*False' "$PROTOTYPES/zfp/"; then
+    echo "ERROR: Found forbidden axiom/unproved/proved=False in prototypes/zfp/" >&2
+    exit 1
+fi
+echo "Zero axioms / unproved / proved=False confirmed across prototypes/zfp/."
+
+echo "=== 2. Bazel proofs & unit tests (--nocache_test_results) + libzfp_rattle.so ==="
+(
+    cd "$PROTOTYPES"
+    bazel test //zfp/... --nocache_test_results
+    bazel build //zfp:zfp_bridge //zfp:libzfp_rattle.so
+)
+
+echo "=== 3. Cargo fmt & tests (default zero-Rattle pure Rust + --features rattle) ==="
+(
+    cd "$GEDK_APP"
+    cargo fmt --check
+    cargo test --offline --release
+    cargo test --offline --release --features rattle
+    cargo build --offline --release --bin zfp_bench_runner
+    cp target/release/zfp_bench_runner target/release/zfp_bench_runner_pure
+    cargo build --offline --release --features rattle --bin zfp_bench_runner
+    cp target/release/zfp_bench_runner target/release/zfp_bench_runner_rattle
+)
+
+echo "=== 4. Byte-for-byte (cmp) parity across pure Rust & all ZFP_RATTLE selectors ==="
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+
+"$GEDK_APP/target/release/zfp_bench_runner_pure" dump orig "$ORACLE_DIR" "$tmp/orig"
+for c in "${CASES[@]}"; do
+    cmp "$tmp/orig/$c.zfp.bin" "$ORACLE_DIR/golden/$c.zfp.bin"
+    cmp "$tmp/orig/$c.dec.bin" "$ORACLE_DIR/golden/$c.dec.bin"
+done
+printf 'gedk-rust-orig (snapshot)   matched all 6 frozen oracle cases (.zfp + .dec, 0 byte diffs)\n'
+
+"$GEDK_APP/target/release/zfp_bench_runner_pure" dump current "$ORACLE_DIR" "$tmp/pure"
+for c in "${CASES[@]}"; do
+    cmp "$tmp/pure/$c.zfp.bin" "$ORACLE_DIR/golden/$c.zfp.bin"
+    cmp "$tmp/pure/$c.dec.bin" "$ORACLE_DIR/golden/$c.dec.bin"
+done
+printf 'pure-rust (zero-Rattle)     matched all 6 frozen oracle cases (.zfp + .dec, 0 byte diffs)\n'
+
+for sel in rust lift bitplane all opt; do
+    ZFP_RATTLE="$sel" "$GEDK_APP/target/release/zfp_bench_runner_rattle" dump current "$ORACLE_DIR" "$tmp/$sel"
+    for c in "${CASES[@]}"; do
+        cmp "$tmp/$sel/$c.zfp.bin" "$ORACLE_DIR/golden/$c.zfp.bin"
+        cmp "$tmp/$sel/$c.dec.bin" "$ORACLE_DIR/golden/$c.dec.bin"
+    done
+    printf 'ZFP_RATTLE=%-9s        matched all 6 frozen oracle cases (.zfp + .dec, 0 byte diffs)\n' "$sel"
+done
+
+echo "=== ALL ZFP CHECKS PASSED ==="

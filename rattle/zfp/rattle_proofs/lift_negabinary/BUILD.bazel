@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "zfp_lift",
+    visibility = ["//zfp:__subpackages__"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "zfp_lift_test",
+    size = "small",
+    crate = ":zfp_lift",
+)

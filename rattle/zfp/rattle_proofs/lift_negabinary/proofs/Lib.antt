@@ -1,0 +1,375 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.core.specs.Lemmas.Numbers.Integers.Signed use signed as signed_rules
+from Rattle.core.specs.Numbers.Int use Fits, greatest, least, shifted_right, signed, unsigned
+from Rattle.zfp_lift.specs use
+    fwd_lift4_z, int2uint_32, int2uint_64, int2uint_w, inv_lift4_z, mod_add, mod_sub, nbmask32,
+    nbmask64, quad_of, rev_fwd_lift4_mod, rev_fwd_lift4_s, rev_inv_lift4_mod, rev_inv_lift4_s,
+    uint2int_32, uint2int_64, uint2int_w
+from RattleGenerated.Prelude use
+    Bool, List, bit_xor, cond, false, inl, inr, length, ltb, pos, true, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌,
+    ◌≤ℤ◌, ◌⊎◌
+from RattleIntegers.Integer use difference, floor_div, modulo, negsuc
+from RattleIntegers.Proofs.Integer use integers
+from native.Bits use bit_laws, bit_xor_cancel_right
+from native.List use elements, lengths, set
+from native.Nat use add-mod_right, mod-eq_of_lt, mod-lt
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Fundamental modular arithmetic & two's complement roundtrip lemmas (0 axioms)
+
+pub add_sub_mod : (m a b : ℕ) → 0 < m → a < m → b < m → mod_add m (mod_sub m a b) b ≡ a
+add_sub_mod m a b hm ha hb =
+    let split : (b ≤ a) ⊎ (a < b) = omega in
+    elim split [
+      | inl ge ↦
+          let s1 : a + m - b ≡ (a - b) + m = omega in
+          let s2 : ((a - b) + m) % m ≡ (a - b) % m = add-mod_right (a - b) m in
+          let s3 : (a - b) % m ≡ a - b = mod-eq_of_lt omega in
+          let s4 : mod_sub m a b ≡ a - b = ap (λ t. t % m) s1 ∙ s2 ∙ s3 in
+          let s5 : (a - b) + b ≡ a = omega in
+          let s6 : a % m ≡ a = mod-eq_of_lt ha in
+          ap (λ t. (t + b) % m) s4 ∙ ap (λ t. t % m) s5 ∙ s6
+      | inr lt ↦
+          let s1 : mod_sub m a b ≡ a + m - b = mod-eq_of_lt omega in
+          let s2 : (a + m - b) + b ≡ a + m = omega in
+          let s3 : (a + m) % m ≡ a % m = add-mod_right a m in
+          let s4 : a % m ≡ a = mod-eq_of_lt ha in
+          ap (λ t. (t + b) % m) s1 ∙ ap (λ t. t % m) s2 ∙ s3 ∙ s4
+    ]
+
+pub sub_add_mod : (m a b : ℕ) → 0 < m → a < m → b < m → mod_sub m (mod_add m a b) b ≡ a
+sub_add_mod m a b hm ha hb =
+    let split : (a + b < m) ⊎ (m ≤ a + b) = omega in
+    elim split [
+      | inl lt ↦
+          let s1 : mod_add m a b ≡ a + b = mod-eq_of_lt lt in
+          let s2 : (a + b) + m - b ≡ a + m = omega in
+          let s3 : (a + m) % m ≡ a % m = add-mod_right a m in
+          let s4 : a % m ≡ a = mod-eq_of_lt ha in
+          ap (λ t. (t + m - b) % m) s1 ∙ ap (λ t. t % m) s2 ∙ s3 ∙ s4
+      | inr ge ↦
+          let s1 : a + b ≡ (a + b - m) + m = omega in
+          let s2 : ((a + b - m) + m) % m ≡ (a + b - m) % m = add-mod_right (a + b - m) m in
+          let s3 : (a + b - m) % m ≡ a + b - m = mod-eq_of_lt omega in
+          let s4 : mod_add m a b ≡ a + b - m = ap (λ t. t % m) s1 ∙ s2 ∙ s3 in
+          let s5 : (a + b - m) + m - b ≡ a = omega in
+          let s6 : a % m ≡ a = mod-eq_of_lt ha in
+          ap (λ t. (t + m - b) % m) s4 ∙ ap (λ t. t % m) s5 ∙ s6
+    ]
+
+pub unsigned_lt : (bits : ℕ) (x : ℤ) → 0 < 2 ^ bits → unsigned bits x < 2 ^ bits
+unsigned_lt bits x hm = grind integers
+
+pub signed_unsigned_id : (bits : ℕ) (x : ℤ) → 0 < bits → Fits bits x → signed bits (unsigned bits x) ≡ x
+signed_unsigned_id bits x hb fits = grind integers
+
+pub unsigned_signed_id : (bits : ℕ) (u : ℕ) → 0 < bits → u < 2 ^ bits → unsigned bits (signed bits u) ≡ u
+unsigned_signed_id bits u hb hu = grind integers
+
+-- ---- Theorem 1: Negabinary bijection (`uint2int (int2uint x) ≡ x`, `int2uint (uint2int u) ≡ u`)
+
+pub uint2int_int2uint_w :
+    (bits mask : ℕ) (x : ℤ) → 0 < bits → mask < 2 ^ bits → Fits bits x
+    → uint2int_w bits mask (int2uint_w bits mask x) ≡ x
+uint2int_int2uint_w bits mask x hb hmask fits =
+    let m_pos : 0 < 2 ^ bits = grind bit_laws in
+    let ux_lt : unsigned bits x < 2 ^ bits = unsigned_lt bits x m_pos in
+    let step1 = bit_xor_cancel_right ((unsigned bits x + mask) % 2 ^ bits) mask in
+    let step2 : ((unsigned bits x + mask) % 2 ^ bits + 2 ^ bits - mask) % 2 ^ bits ≡ unsigned bits x =
+        sub_add_mod (2 ^ bits) (unsigned bits x) mask m_pos ux_lt hmask in
+    let step3 = signed_unsigned_id bits x hb fits in
+    rw (step1, step2) step3
+
+pub int2uint_uint2int_w :
+    (bits mask u : ℕ) → 0 < bits → mask < 2 ^ bits → u < 2 ^ bits
+    → int2uint_w bits mask (uint2int_w bits mask u) ≡ u
+int2uint_uint2int_w bits mask u hb hmask hu =
+    let m_pos : 0 < 2 ^ bits = grind bit_laws in
+    let x_lt : bit_xor u mask < 2 ^ bits = grind bit_laws in
+    let sub_lt : (bit_xor u mask + 2 ^ bits - mask) % 2 ^ bits < 2 ^ bits = mod-lt _ m_pos in
+    let step1 = unsigned_signed_id bits ((bit_xor u mask + 2 ^ bits - mask) % 2 ^ bits) hb sub_lt in
+    let step2 : ((bit_xor u mask + 2 ^ bits - mask) % 2 ^ bits + mask) % 2 ^ bits ≡ bit_xor u mask =
+        add_sub_mod (2 ^ bits) (bit_xor u mask) mask m_pos x_lt hmask in
+    let step3 = bit_xor_cancel_right u mask in
+    rw (step1, step2) step3
+
+pub uint2int_int2uint_32 : (x : ℤ) → Fits 32 x → uint2int_32 (int2uint_32 x) ≡ x
+uint2int_int2uint_32 x fits = uint2int_int2uint_w 32 nbmask32 x omega omega fits
+
+pub int2uint_uint2int_32 : (u : ℕ) → u < 2 ^ 32 → int2uint_32 (uint2int_32 u) ≡ u
+int2uint_uint2int_32 u hu = int2uint_uint2int_w 32 nbmask32 u omega omega hu
+
+pub uint2int_int2uint_64 : (x : ℤ) → Fits 64 x → uint2int_64 (int2uint_64 x) ≡ x
+uint2int_int2uint_64 x fits = uint2int_int2uint_w 64 nbmask64 x omega omega fits
+
+pub int2uint_uint2int_64 : (u : ℕ) → u < 2 ^ 64 → int2uint_64 (uint2int_64 u) ≡ u
+int2uint_uint2int_64 u hu = int2uint_uint2int_w 64 nbmask64 u omega omega hu
+
+-- ---- Theorem 2: Exact reversible Lorenzo lifting invertibility (mod 2^bits & signed i32/i64)
+
+pub rev_inv_fwd_mod :
+    (bits x y z w : ℕ) → 0 < bits → x < 2 ^ bits → y < 2 ^ bits → z < 2 ^ bits → w < 2 ^ bits
+    → rev_inv_lift4_mod bits (rev_fwd_lift4_mod bits (x, y, z, w)) ≡ (x, y, z, w)
+rev_inv_fwd_mod bits x y z w hb hx hy hz hw =
+    let m = 2 ^ bits in
+    let hm : 0 < m = grind bit_laws in
+    let w1 = mod_sub m w z in
+    let z1 = mod_sub m z y in
+    let y1 = mod_sub m y x in
+    let w2 = mod_sub m w1 z1 in
+    let z2 = mod_sub m z1 y1 in
+    let w3 = mod_sub m w2 z2 in
+    let hw1 : w1 < m = mod-lt _ hm in
+    let hz1 : z1 < m = mod-lt _ hm in
+    let hy1 : y1 < m = mod-lt _ hm in
+    let hw2 : w2 < m = mod-lt _ hm in
+    let hz2 : z2 < m = mod-lt _ hm in
+    let e1 : mod_add m w3 z2 ≡ w2 = add_sub_mod m w2 z2 hm hw2 hz2 in
+    let e2 : mod_add m z2 y1 ≡ z1 = add_sub_mod m z1 y1 hm hz1 hy1 in
+    let e3 : mod_add m w2 z1 ≡ w1 = add_sub_mod m w1 z1 hm hw1 hz1 in
+    let e4 : mod_add m y1 x ≡ y = add_sub_mod m y x hm hy hx in
+    let e5 : mod_add m z1 y ≡ z = add_sub_mod m z y hm hz hy in
+    let e6 : mod_add m w1 z ≡ w = add_sub_mod m w z hm hw hz in
+    grind only (e1, e2, e3, e4, e5, e6)
+
+pub rev_fwd_inv_mod :
+    (bits x y z w : ℕ) → 0 < bits → x < 2 ^ bits → y < 2 ^ bits → z < 2 ^ bits → w < 2 ^ bits
+    → rev_fwd_lift4_mod bits (rev_inv_lift4_mod bits (x, y, z, w)) ≡ (x, y, z, w)
+rev_fwd_inv_mod bits x y z w hb hx hy hz hw =
+    let m = 2 ^ bits in
+    let hm : 0 < m = grind bit_laws in
+    let w1 = mod_add m w z in
+    let z1 = mod_add m z y in
+    let w2 = mod_add m w1 z1 in
+    let y1 = mod_add m y x in
+    let z2 = mod_add m z1 y1 in
+    let w3 = mod_add m w2 z2 in
+    let hw1 : w1 < m = mod-lt _ hm in
+    let hz1 : z1 < m = mod-lt _ hm in
+    let hw2 : w2 < m = mod-lt _ hm in
+    let hy1 : y1 < m = mod-lt _ hm in
+    let hz2 : z2 < m = mod-lt _ hm in
+    let e1 : mod_sub m w3 z2 ≡ w2 = sub_add_mod m w2 z2 hm hw2 hz2 in
+    let e2 : mod_sub m z2 y1 ≡ z1 = sub_add_mod m z1 y1 hm hz1 hy1 in
+    let e3 : mod_sub m y1 x ≡ y = sub_add_mod m y x hm hy hx in
+    let e4 : mod_sub m w2 z1 ≡ w1 = sub_add_mod m w1 z1 hm hw1 hz1 in
+    let e5 : mod_sub m z1 y ≡ z = sub_add_mod m z y hm hz hy in
+    let e6 : mod_sub m w1 z ≡ w = sub_add_mod m w z hm hw hz in
+    grind only (e1, e2, e3, e4, e5, e6)
+
+pub rev_inv_fwd_s :
+    (bits : ℕ) (x y z w : ℤ)
+    → 0 < bits → Fits bits x → Fits bits y → Fits bits z → Fits bits w
+    → rev_inv_lift4_s bits (rev_fwd_lift4_s bits (x, y, z, w)) ≡ (x, y, z, w)
+rev_inv_fwd_s bits x y z w hb fx fy fz fw =
+    let m = 2 ^ bits in
+    let hm : 0 < m = grind bit_laws in
+    let ux = unsigned bits x in
+    let uy = unsigned bits y in
+    let uz = unsigned bits z in
+    let uw = unsigned bits w in
+    let r = rev_fwd_lift4_mod bits (ux, uy, uz, uw) in
+    let hr0 : r.0 < m = unsigned_lt bits x hm in
+    let hr1 : r.1 < m = mod-lt _ hm in
+    let hr2 : r.2 < m = mod-lt _ hm in
+    let hr3 : r.3 < m = mod-lt _ hm in
+    let u0 = unsigned_signed_id bits r.0 hb hr0 in
+    let u1 = unsigned_signed_id bits r.1 hb hr1 in
+    let u2 = unsigned_signed_id bits r.2 hb hr2 in
+    let u3 = unsigned_signed_id bits r.3 hb hr3 in
+    let inv = rev_inv_fwd_mod bits ux uy uz uw hb
+        (unsigned_lt bits x hm) (unsigned_lt bits y hm)
+        (unsigned_lt bits z hm) (unsigned_lt bits w hm) in
+    let s0 = signed_unsigned_id bits x hb fx in
+    let s1 = signed_unsigned_id bits y hb fy in
+    let s2 = signed_unsigned_id bits z hb fz in
+    let s3 = signed_unsigned_id bits w hb fw in
+    grind only (u0, u1, u2, u3, inv, s0, s1, s2, s3)
+
+pub rev_inv_fwd_32 :
+    (x y z w : ℤ) → Fits 32 x → Fits 32 y → Fits 32 z → Fits 32 w
+    → rev_inv_lift4_s 32 (rev_fwd_lift4_s 32 (x, y, z, w)) ≡ (x, y, z, w)
+rev_inv_fwd_32 x y z w fx fy fz fw = rev_inv_fwd_s 32 x y z w omega fx fy fz fw
+
+pub rev_inv_fwd_64 :
+    (x y z w : ℤ) → Fits 64 x → Fits 64 y → Fits 64 z → Fits 64 w
+    → rev_inv_lift4_s 64 (rev_fwd_lift4_s 64 (x, y, z, w)) ≡ (x, y, z, w)
+rev_inv_fwd_64 x y z w fx fy fz fw = rev_inv_fwd_s 64 x y z w omega fx fy fz fw
+
+-- ---- Theorem 3: Lossy lifting exact invertibility on 4-lattice & universal Z error bound
+
+pub floor_div2_even : (a : ℤ) → shifted_right (pos 2 *ℤ a) 1 ≡ a
+floor_div2_even a = grind integers
+
+pub floor_div2_bounds :
+    (a : ℤ) → (pos 2 *ℤ shifted_right a 1 ≤ℤ a) × (a ≤ℤ pos 2 *ℤ shifted_right a 1 +ℤ pos 1)
+floor_div2_bounds a = grind integers
+
+pub inv_lift4_after_shear :
+    (x2 y2 z2 w2 : ℤ)
+    → let w3 = w2 +ℤ shifted_right y2 1 in
+      let y3 = y2 -ℤ shifted_right w3 1 in
+      let iy2 = y2 +ℤ w2 in
+      let iw2 = pos 2 *ℤ w2 -ℤ iy2 in
+      let iz1 = z2 +ℤ x2 in
+      let ix1 = pos 2 *ℤ x2 -ℤ iz1 in
+      let iy3 = iy2 +ℤ iz1 in
+      let iz2 = pos 2 *ℤ iz1 -ℤ iy3 in
+      let iw3 = iw2 +ℤ ix1 in
+      let ix2 = pos 2 *ℤ ix1 -ℤ iw3 in
+      inv_lift4_z (x2, y3, z2, w3) ≡ (ix2, iy3, iz2, iw3)
+inv_lift4_after_shear x2 y2 z2 w2 =
+    let w3 = w2 +ℤ shifted_right y2 1 in
+    let hy : (y2 -ℤ shifted_right w3 1) +ℤ shifted_right w3 1 ≡ y2 = grind integers in
+    let hw : w3 -ℤ shifted_right y2 1 ≡ w2 = grind integers in
+    rw (hy, hw) refl
+
+pub z_exact_4lattice_finish :
+    (a b c d : ℤ)
+    → let x2 = (a +ℤ d) +ℤ (c +ℤ b) in
+      let z2 = (c +ℤ b) -ℤ (a +ℤ d) in
+      let w2 = (d -ℤ a) +ℤ (b -ℤ c) in
+      let y2 = (b -ℤ c) -ℤ (d -ℤ a) in
+      let iy2 = y2 +ℤ w2 in
+      let iw2 = pos 2 *ℤ w2 -ℤ iy2 in
+      let iz1 = z2 +ℤ x2 in
+      let ix1 = pos 2 *ℤ x2 -ℤ iz1 in
+      let iy3 = iy2 +ℤ iz1 in
+      let iz2 = pos 2 *ℤ iz1 -ℤ iy3 in
+      let iw3 = iw2 +ℤ ix1 in
+      let ix2 = pos 2 *ℤ ix1 -ℤ iw3 in
+      ◌≡◌ {A = ℤ × ℤ × ℤ × ℤ} (ix2, iy3, iz2, iw3) (pos 4 *ℤ a, pos 4 *ℤ b, pos 4 *ℤ c, pos 4 *ℤ d)
+z_exact_4lattice_finish a b c d =
+    let x2 = (a +ℤ d) +ℤ (c +ℤ b) in
+    let z2 = (c +ℤ b) -ℤ (a +ℤ d) in
+    let w2 = (d -ℤ a) +ℤ (b -ℤ c) in
+    let y2 = (b -ℤ c) -ℤ (d -ℤ a) in
+    let e_iy2 : y2 +ℤ w2 ≡ pos 2 *ℤ (b -ℤ c) = grind only (integers) in
+    let e_iw2 : pos 2 *ℤ w2 -ℤ (pos 2 *ℤ (b -ℤ c)) ≡ pos 2 *ℤ (d -ℤ a) = grind only (integers) in
+    let e_iz1 : z2 +ℤ x2 ≡ pos 2 *ℤ (c +ℤ b) = grind only (integers) in
+    let e_ix1 : pos 2 *ℤ x2 -ℤ (pos 2 *ℤ (c +ℤ b)) ≡ pos 2 *ℤ (a +ℤ d) = grind only (integers) in
+    let e_iy3 : pos 2 *ℤ (b -ℤ c) +ℤ pos 2 *ℤ (c +ℤ b) ≡ pos 4 *ℤ b = grind only (integers) in
+    let e_iz2 : pos 2 *ℤ (pos 2 *ℤ (c +ℤ b)) -ℤ pos 4 *ℤ b ≡ pos 4 *ℤ c = grind only (integers) in
+    let e_iw3 : pos 2 *ℤ (d -ℤ a) +ℤ pos 2 *ℤ (a +ℤ d) ≡ pos 4 *ℤ d = grind only (integers) in
+    let e_ix2 : pos 2 *ℤ (pos 2 *ℤ (a +ℤ d)) -ℤ pos 4 *ℤ d ≡ pos 4 *ℤ a = grind only (integers) in
+    rw (e_iy2, e_iz1, e_iw2, e_ix1, e_iy3, e_iz2, e_iw3, e_ix2) refl
+
+pub inv_fwd_lift4_z_exact_4lattice :
+    (a b c d : ℤ)
+    → inv_lift4_z (fwd_lift4_z (pos 4 *ℤ a, pos 4 *ℤ b, pos 4 *ℤ c, pos 4 *ℤ d))
+      ≡ (pos 4 *ℤ a, pos 4 *ℤ b, pos 4 *ℤ c, pos 4 *ℤ d)
+inv_fwd_lift4_z_exact_4lattice a b c d =
+    let x0 = pos 4 *ℤ a in
+    let y0 = pos 4 *ℤ b in
+    let z0 = pos 4 *ℤ c in
+    let w0 = pos 4 *ℤ d in
+    let x1 = shifted_right (x0 +ℤ w0) 1 in
+    let w1 = w0 -ℤ x1 in
+    let z1 = shifted_right (z0 +ℤ y0) 1 in
+    let y1 = y0 -ℤ z1 in
+    let x2 = shifted_right (x1 +ℤ z1) 1 in
+    let z2 = z1 -ℤ x2 in
+    let w2 = shifted_right (w1 +ℤ y1) 1 in
+    let y2 = y1 -ℤ w2 in
+    let step0 = inv_lift4_after_shear x2 y2 z2 w2 in
+    let ex1 : x0 +ℤ w0 ≡ pos 2 *ℤ (pos 2 *ℤ (a +ℤ d)) = grind only (integers) in
+    let x1_eq : x1 ≡ pos 2 *ℤ (a +ℤ d) = ap (λ t. shifted_right t 1) ex1 ∙ floor_div2_even (pos 2 *ℤ (a +ℤ d)) in
+    let w1_eq : w1 ≡ pos 2 *ℤ (d -ℤ a) = rw x1_eq (grind only (integers)) in
+    let ez1 : z0 +ℤ y0 ≡ pos 2 *ℤ (pos 2 *ℤ (c +ℤ b)) = grind only (integers) in
+    let z1_eq : z1 ≡ pos 2 *ℤ (c +ℤ b) = ap (λ t. shifted_right t 1) ez1 ∙ floor_div2_even (pos 2 *ℤ (c +ℤ b)) in
+    let y1_eq : y1 ≡ pos 2 *ℤ (b -ℤ c) = rw z1_eq (grind only (integers)) in
+    let ex2 : x1 +ℤ z1 ≡ pos 2 *ℤ ((a +ℤ d) +ℤ (c +ℤ b)) = rw (x1_eq, z1_eq) (grind only (integers)) in
+    let x2_eq : x2 ≡ (a +ℤ d) +ℤ (c +ℤ b) = ap (λ t. shifted_right t 1) ex2 ∙ floor_div2_even ((a +ℤ d) +ℤ (c +ℤ b)) in
+    let z2_eq : z2 ≡ (c +ℤ b) -ℤ (a +ℤ d) = rw (x2_eq, z1_eq) (grind only (integers)) in
+    let ew2 : w1 +ℤ y1 ≡ pos 2 *ℤ ((d -ℤ a) +ℤ (b -ℤ c)) = rw (w1_eq, y1_eq) (grind only (integers)) in
+    let w2_eq : w2 ≡ (d -ℤ a) +ℤ (b -ℤ c) = ap (λ t. shifted_right t 1) ew2 ∙ floor_div2_even ((d -ℤ a) +ℤ (b -ℤ c)) in
+    let y2_eq : y2 ≡ (b -ℤ c) -ℤ (d -ℤ a) = rw (w2_eq, y1_eq) (grind only (integers)) in
+    step0 ∙ (rw (y2_eq, z2_eq, w2_eq, x2_eq) (z_exact_4lattice_finish a b c d))
+
+pub z_linear_bounds :
+    (x y z w x1 z1 x2 w2 : ℤ)
+    → (pos 2 *ℤ x1 ≤ℤ x +ℤ w) × (x +ℤ w ≤ℤ pos 2 *ℤ x1 +ℤ pos 1)
+    → (pos 2 *ℤ z1 ≤ℤ z +ℤ y) × (z +ℤ y ≤ℤ pos 2 *ℤ z1 +ℤ pos 1)
+    → (pos 2 *ℤ x2 ≤ℤ x1 +ℤ z1) × (x1 +ℤ z1 ≤ℤ pos 2 *ℤ x2 +ℤ pos 1)
+    → (pos 2 *ℤ w2 ≤ℤ (w -ℤ x1) +ℤ (y -ℤ z1)) × ((w -ℤ x1) +ℤ (y -ℤ z1) ≤ℤ pos 2 *ℤ w2 +ℤ pos 1)
+    → let y2 = (y -ℤ z1) -ℤ w2 in
+      let z2 = z1 -ℤ x2 in
+      let iy2 = y2 +ℤ w2 in
+      let iw2 = pos 2 *ℤ w2 -ℤ iy2 in
+      let iz1 = z2 +ℤ x2 in
+      let ix1 = pos 2 *ℤ x2 -ℤ iz1 in
+      let iy3 = iy2 +ℤ iz1 in
+      let iz2 = pos 2 *ℤ iz1 -ℤ iy3 in
+      let iw3 = iw2 +ℤ ix1 in
+      let ix2 = pos 2 *ℤ ix1 -ℤ iw3 in
+      (x -ℤ pos 2 ≤ℤ ix2) × (ix2 ≤ℤ x +ℤ pos 1)
+      × (iy3 ≡ y)
+      × (z -ℤ pos 1 ≤ℤ iz2) × (iz2 ≤ℤ z)
+      × (w -ℤ pos 2 ≤ℤ iw3) × (iw3 ≤ℤ w)
+z_linear_bounds x y z w x1 z1 x2 w2 h1 h2 h3 h4 =
+    let e_iy2 : ((y -ℤ z1) -ℤ w2) +ℤ w2 ≡ y -ℤ z1 = grind only (integers) in
+    let e_iz1 : (z1 -ℤ x2) +ℤ x2 ≡ z1 = grind only (integers) in
+    let b_iy3 : (y -ℤ z1) +ℤ z1 ≡ y = grind only (integers) in
+    let bz : (z -ℤ pos 1 ≤ℤ pos 2 *ℤ z1 -ℤ ((y -ℤ z1) +ℤ z1))
+             × (pos 2 *ℤ z1 -ℤ ((y -ℤ z1) +ℤ z1) ≤ℤ z) =
+        grind only (integers, h2.0, h2.1) in
+    let bw : (w -ℤ pos 2 ≤ℤ (pos 2 *ℤ w2 -ℤ (y -ℤ z1)) +ℤ (pos 2 *ℤ x2 -ℤ z1))
+             × ((pos 2 *ℤ w2 -ℤ (y -ℤ z1)) +ℤ (pos 2 *ℤ x2 -ℤ z1) ≤ℤ w) =
+        grind only (integers, h3.0, h3.1, h4.0, h4.1) in
+    let bx : (x -ℤ pos 2 ≤ℤ pos 2 *ℤ (pos 2 *ℤ x2 -ℤ z1) -ℤ ((pos 2 *ℤ w2 -ℤ (y -ℤ z1)) +ℤ (pos 2 *ℤ x2 -ℤ z1)))
+             × (pos 2 *ℤ (pos 2 *ℤ x2 -ℤ z1) -ℤ ((pos 2 *ℤ w2 -ℤ (y -ℤ z1)) +ℤ (pos 2 *ℤ x2 -ℤ z1)) ≤ℤ x +ℤ pos 1) =
+        grind only (integers, h1.0, h1.1, h3.0, h3.1, h4.0, h4.1) in
+    rw (e_iy2, e_iz1) (bx.0, bx.1, b_iy3, bz.0, bz.1, bw.0, bw.1)
+
+pub inv_fwd_lift4_z_bounded :
+    (x y z w : ℤ)
+    → let r = inv_lift4_z (fwd_lift4_z (x, y, z, w)) in
+      (x -ℤ pos 2 ≤ℤ r.0) × (r.0 ≤ℤ x +ℤ pos 1)
+      × (r.1 ≡ y)
+      × (z -ℤ pos 1 ≤ℤ r.2) × (r.2 ≤ℤ z)
+      × (w -ℤ pos 2 ≤ℤ r.3) × (r.3 ≤ℤ w)
+inv_fwd_lift4_z_bounded x y z w =
+    let x1 = shifted_right (x +ℤ w) 1 in
+    let w1 = w -ℤ x1 in
+    let z1 = shifted_right (z +ℤ y) 1 in
+    let y1 = y -ℤ z1 in
+    let x2 = shifted_right (x1 +ℤ z1) 1 in
+    let z2 = z1 -ℤ x2 in
+    let w2 = shifted_right (w1 +ℤ y1) 1 in
+    let y2 = y1 -ℤ w2 in
+    let step0 = inv_lift4_after_shear x2 y2 z2 w2 in
+    let b1 = floor_div2_bounds (x +ℤ w) in
+    let b2 = floor_div2_bounds (z +ℤ y) in
+    let b3 = floor_div2_bounds (x1 +ℤ z1) in
+    let b4 = floor_div2_bounds (w1 +ℤ y1) in
+    subst
+        (λ r.
+            (x -ℤ pos 2 ≤ℤ r.0) × (r.0 ≤ℤ x +ℤ pos 1)
+            × (r.1 ≡ y)
+            × (z -ℤ pos 1 ≤ℤ r.2) × (r.2 ≤ℤ z)
+            × (w -ℤ pos 2 ≤ℤ r.3) × (r.3 ≤ℤ w))
+        (sym step0)
+        (z_linear_bounds x y z w x1 z1 x2 w2 b1 b2 b3 b4)
+
+pub quad_of_set4 :
+    (xs : List ℤ) (a b c d : ℤ) → length xs ≡ 4
+    → quad_of (set (set (set (set xs 0 a) 1 b) 2 c) 3 d) ≡ (a, b, c, d)
+quad_of_set4 xs a b c d h = grind (elements, lengths)
+
+pub ruleset default_tactic = (
+    auto,
+    with_elements,
+    signed_rules,
+    bit_laws,
+    quad_of_set4,
+    uint2int_int2uint_32,
+    int2uint_uint2int_32,
+    uint2int_int2uint_64,
+    int2uint_uint2int_64,
+    rev_inv_fwd_32,
+    rev_inv_fwd_64
+)

@@ -1,0 +1,311 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use length, ◌≡◌
+from Rattle.zfp_opt.crate.given use
+    pad_opt-given,
+    peek_tail-given,
+    pack_plane-given,
+    unpack_plane_budget-given,
+    unpack_plane_prec-given,
+    encode_4_u32_budget-given,
+    encode_4_u32_prec-given,
+    encode_4_u32_inline-given,
+    decode_4_u32_inline-given,
+    decode_4_u32_budget-given,
+    decode_4_u32_prec-given,
+    encode_16_u32_budget-given,
+    encode_16_u32_prec-given,
+    decode_16_u32_budget-given,
+    decode_16_u32_prec-given,
+    encode_4_u64_budget-given,
+    encode_4_u64_prec-given,
+    decode_4_u64_budget-given,
+    decode_4_u64_prec-given,
+    encode_16_u64_budget-given,
+    encode_16_u64_prec-given,
+    decode_16_u64_budget-given,
+    decode_16_u64_prec-given,
+    compress_1d_f32_opt-given,
+    decompress_1d_f32_opt-given,
+    compress_2d_f32_opt-given,
+    decompress_2d_f32_opt-given,
+    compress_1d_f64_opt-given,
+    decompress_1d_f64_opt-given,
+    compress_2d_f64_opt-given,
+    decompress_2d_f64_opt-given
+
+abbrev pub pad_opt {𝓁} : pad_opt-given {𝓁, _}
+pad_opt = record {
+  padloop = λ now. now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  padloop-measure = λ now. now.total;
+}
+
+abbrev pub peek_tail {𝓁} : peek_tail-given {𝓁, _}
+peek_tail = record {
+  bytes = λ now. now.k ≤ 8;
+  bytes-measure = λ now. 8 - now.k;
+}
+
+abbrev pub pack_plane {𝓁} : pack_plane-given {𝓁, _}
+pack_plane = record {
+  grp = λ now. now.nn ≤ now.size × now.out_len ≤ 2 * now.nn;
+  grp-measure = λ now. now.size - now.nn;
+}
+
+abbrev pub unpack_plane_budget {𝓁} : unpack_plane_budget-given {𝓁, _}
+unpack_plane_budget = record {
+  grp = λ now. now.nn ≤ now.size × now.rem_bits ≤ now.args.bits.old × now.consumed ≤ 2 * now.nn;
+  grp-measure = λ now. now.rem_bits;
+}
+
+abbrev pub unpack_plane_prec {𝓁} : unpack_plane_prec-given {𝓁, _}
+unpack_plane_prec = record {
+  grp = λ now. now.nn ≤ now.size × now.consumed ≤ 2 * now.nn;
+  grp-measure = λ now. now.size - now.nn;
+}
+
+abbrev pub encode_4_u32_budget {𝓁} : encode_4_u32_budget-given {𝓁, _}
+encode_4_u32_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.n ≤ 4 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_4_u32_prec {𝓁} : encode_4_u32_prec-given {𝓁, _}
+encode_4_u32_prec = record {
+  planes = λ now. now.k ≤ 32 × now.n ≤ 4 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 32 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_4_u32_inline {𝓁} : encode_4_u32_inline-given {𝓁, _}
+encode_4_u32_inline = record {
+  planes = λ now. now.rem_bits ≤ now.args.budget × now.blk_len + now.rem_bits ≡ now.args.init_len + now.args.budget × now.k ≤ 32 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.rem_bits ≤ now.args.budget × now.blk_len + now.rem_bits ≡ now.args.init_len + now.args.budget × now.k ≤ 32;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_4_u32_inline {𝓁} : decode_4_u32_inline-given {𝓁, _}
+decode_4_u32_inline = record {
+  planes = λ now. now.rem_bits ≤ now.args.budget × now.k ≤ 32 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.rem_bits ≤ now.args.budget × now.k ≤ 32;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_4_u32_budget {𝓁} : decode_4_u32_budget-given {𝓁, _}
+decode_4_u32_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_4_u32_prec {𝓁} : decode_4_u32_prec-given {𝓁, _}
+decode_4_u32_prec = record {
+  planes = λ now. now.k ≤ 32 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 32;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_16_u32_budget {𝓁} : encode_16_u32_budget-given {𝓁, _}
+encode_16_u32_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.n ≤ 16 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_16_u32_prec {𝓁} : encode_16_u32_prec-given {𝓁, _}
+encode_16_u32_prec = record {
+  planes = λ now. now.k ≤ 32 × now.n ≤ 16 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 32 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_16_u32_budget {𝓁} : decode_16_u32_budget-given {𝓁, _}
+decode_16_u32_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32 × now.n ≤ 16;
+  planes-measure = λ now. now.k;
+  scatter = λ now. now.x < 65536;
+  scatter-measure = λ now. now.x;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 32;
+  sat-measure = λ now. now.k;
+  sat_scatter = λ now. now.x < 65536;
+  sat_scatter-measure = λ now. now.x;
+}
+
+abbrev pub decode_16_u32_prec {𝓁} : decode_16_u32_prec-given {𝓁, _}
+decode_16_u32_prec = record {
+  planes = λ now. now.k ≤ 32 × now.n ≤ 16;
+  planes-measure = λ now. now.k;
+  scatter = λ now. now.x < 65536;
+  scatter-measure = λ now. now.x;
+  sat = λ now. now.k ≤ 32;
+  sat-measure = λ now. now.k;
+  sat_scatter = λ now. now.x < 65536;
+  sat_scatter-measure = λ now. now.x;
+}
+
+abbrev pub encode_4_u64_budget {𝓁} : encode_4_u64_budget-given {𝓁, _}
+encode_4_u64_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.n ≤ 4 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_4_u64_prec {𝓁} : encode_4_u64_prec-given {𝓁, _}
+encode_4_u64_prec = record {
+  planes = λ now. now.k ≤ 64 × now.n ≤ 4 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 64 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_4_u64_budget {𝓁} : decode_4_u64_budget-given {𝓁, _}
+decode_4_u64_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_4_u64_prec {𝓁} : decode_4_u64_prec-given {𝓁, _}
+decode_4_u64_prec = record {
+  planes = λ now. now.k ≤ 64 × now.n ≤ 4;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 64;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_16_u64_budget {𝓁} : encode_16_u64_budget-given {𝓁, _}
+encode_16_u64_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.n ≤ 16 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub encode_16_u64_prec {𝓁} : encode_16_u64_prec-given {𝓁, _}
+encode_16_u64_prec = record {
+  planes = λ now. now.k ≤ 64 × now.n ≤ 16 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  planes-measure = λ now. now.k;
+  sat = λ now. now.k ≤ 64 × now.w.old.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  sat-measure = λ now. now.k;
+}
+
+abbrev pub decode_16_u64_budget {𝓁} : decode_16_u64_budget-given {𝓁, _}
+decode_16_u64_budget = record {
+  planes = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64 × now.n ≤ 16;
+  planes-measure = λ now. now.k;
+  scatter = λ now. now.x < 65536;
+  scatter-measure = λ now. now.x;
+  sat = λ now. now.bits ≤ now.args.maxbits × now.k ≤ 64;
+  sat-measure = λ now. now.k;
+  sat_scatter = λ now. now.x < 65536;
+  sat_scatter-measure = λ now. now.x;
+}
+
+abbrev pub decode_16_u64_prec {𝓁} : decode_16_u64_prec-given {𝓁, _}
+decode_16_u64_prec = record {
+  planes = λ now. now.k ≤ 64 × now.n ≤ 16;
+  planes-measure = λ now. now.k;
+  scatter = λ now. now.x < 65536;
+  scatter-measure = λ now. now.x;
+  sat = λ now. now.k ≤ 64;
+  sat-measure = λ now. now.k;
+  sat_scatter = λ now. now.x < 65536;
+  sat_scatter-measure = λ now. now.x;
+}
+
+abbrev pub compress_1d_f32_opt {𝓁} : compress_1d_f32_opt-given {𝓁, _}
+compress_1d_f32_opt = record {
+  fast_blocks = λ now. now.x ≤ now.nx × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  fast_blocks-measure = λ now. now.nx - now.x;
+  blocks = λ now. now.x ≤ now.nx × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  blocks-measure = λ now. now.nx - now.x;
+  tail = λ now. now.r ≤ now.rem;
+  tail-measure = λ now. now.rem - now.r;
+}
+
+abbrev pub decompress_1d_f32_opt {𝓁} : decompress_1d_f32_opt-given {𝓁, _}
+decompress_1d_f32_opt = record {
+  fast_blocks = λ now. now.x ≤ now.nx × length now.output.old ≡ length now.args.output.old;
+  fast_blocks-measure = λ now. now.nx - now.x;
+  blocks = λ now. now.x ≤ now.nx × length now.output.old ≡ length now.args.output.old;
+  blocks-measure = λ now. now.nx - now.x;
+  tail = λ now. now.r ≤ now.rem × length now.output.old ≡ length now.args.output.old;
+  tail-measure = λ now. now.rem - now.r;
+}
+
+abbrev pub compress_2d_f32_opt {𝓁} : compress_2d_f32_opt-given {𝓁, _}
+compress_2d_f32_opt = record {
+  rows = λ now. now.y ≤ now.ny × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  rows-measure = λ now. now.ny - now.y;
+  cols = λ now. now.x ≤ now.nx × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  cols-measure = λ now. now.nx - now.x;
+  copy_y = λ now. now.dy ≤ now.by;
+  copy_y-measure = λ now. now.by - now.dy;
+  copy_x = λ now. now.dx ≤ now.bx;
+  copy_x-measure = λ now. now.bx - now.dx;
+}
+
+abbrev pub decompress_2d_f32_opt {𝓁} : decompress_2d_f32_opt-given {𝓁, _}
+decompress_2d_f32_opt = record {
+  rows = λ now. now.y ≤ now.ny × length now.output.old ≡ length now.args.output.old;
+  rows-measure = λ now. now.ny - now.y;
+  cols = λ now. now.x ≤ now.nx × length now.output.old ≡ length now.args.output.old;
+  cols-measure = λ now. now.nx - now.x;
+  copy_y = λ now. now.dy ≤ now.by × length now.output.old ≡ length now.args.output.old;
+  copy_y-measure = λ now. now.by - now.dy;
+  copy_x = λ now. now.dx ≤ now.bx × length now.output.old ≡ length now.args.output.old;
+  copy_x-measure = λ now. now.bx - now.dx;
+}
+
+abbrev pub compress_1d_f64_opt {𝓁} : compress_1d_f64_opt-given {𝓁, _}
+compress_1d_f64_opt = record {
+  blocks = λ now. now.x ≤ now.nx × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  blocks-measure = λ now. now.nx - now.x;
+  tail = λ now. now.r ≤ now.rem;
+  tail-measure = λ now. now.rem - now.r;
+}
+
+abbrev pub decompress_1d_f64_opt {𝓁} : decompress_1d_f64_opt-given {𝓁, _}
+decompress_1d_f64_opt = record {
+  blocks = λ now. now.x ≤ now.nx × length now.output.old ≡ length now.args.output.old;
+  blocks-measure = λ now. now.nx - now.x;
+  tail = λ now. now.r ≤ now.rem × length now.output.old ≡ length now.args.output.old;
+  tail-measure = λ now. now.rem - now.r;
+}
+
+abbrev pub compress_2d_f64_opt {𝓁} : compress_2d_f64_opt-given {𝓁, _}
+compress_2d_f64_opt = record {
+  rows = λ now. now.y ≤ now.ny × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  rows-measure = λ now. now.ny - now.y;
+  cols = λ now. now.x ≤ now.nx × now.w.bcnt < 64 × length now.out.old ≡ length now.args.out.old;
+  cols-measure = λ now. now.nx - now.x;
+  copy_y = λ now. now.dy ≤ now.by;
+  copy_y-measure = λ now. now.by - now.dy;
+  copy_x = λ now. now.dx ≤ now.bx;
+  copy_x-measure = λ now. now.bx - now.dx;
+}
+
+abbrev pub decompress_2d_f64_opt {𝓁} : decompress_2d_f64_opt-given {𝓁, _}
+decompress_2d_f64_opt = record {
+  rows = λ now. now.y ≤ now.ny × length now.output.old ≡ length now.args.output.old;
+  rows-measure = λ now. now.ny - now.y;
+  cols = λ now. now.x ≤ now.nx × length now.output.old ≡ length now.args.output.old;
+  cols-measure = λ now. now.nx - now.x;
+  copy_y = λ now. now.dy ≤ now.by × length now.output.old ≡ length now.args.output.old;
+  copy_y-measure = λ now. now.by - now.dy;
+  copy_x = λ now. now.dx ≤ now.bx × length now.output.old ≡ length now.args.output.old;
+  copy_x-measure = λ now. now.bx - now.dx;
+}
