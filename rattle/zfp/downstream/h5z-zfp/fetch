@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DEMO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK="$DEMO_DIR/work"
+H5Z_ZFP_DIR="$WORK/H5Z-ZFP"
+H5Z_ZFP_URL="https://github.com/LLNL/H5Z-ZFP.git"
+H5Z_ZFP_COMMIT="891e6ac83c464a7e55a0b8673b24a08d058d903a"
+
+mkdir -p "$WORK"
+
+if [[ -d "$H5Z_ZFP_DIR/.git" ]]; then
+    cur="$(git -C "$H5Z_ZFP_DIR" rev-parse HEAD)"
+    if [[ "$cur" == "$H5Z_ZFP_COMMIT" ]]; then
+        echo "H5Z-ZFP already fetched at $H5Z_ZFP_COMMIT"
+        exit 0
+    fi
+    echo "Updating H5Z-ZFP to $H5Z_ZFP_COMMIT..."
+    git -C "$H5Z_ZFP_DIR" fetch --depth 1 origin "$H5Z_ZFP_COMMIT"
+    git -C "$H5Z_ZFP_DIR" checkout --detach "$H5Z_ZFP_COMMIT"
+else
+    echo "Cloning LLNL/H5Z-ZFP at $H5Z_ZFP_COMMIT..."
+    git clone --depth 1 "$H5Z_ZFP_URL" "$H5Z_ZFP_DIR"
+    if [[ "$(git -C "$H5Z_ZFP_DIR" rev-parse HEAD)" != "$H5Z_ZFP_COMMIT" ]]; then
+        git -C "$H5Z_ZFP_DIR" fetch --depth 1 origin "$H5Z_ZFP_COMMIT"
+        git -C "$H5Z_ZFP_DIR" checkout --detach "$H5Z_ZFP_COMMIT"
+    fi
+fi
+
+echo "Verified H5Z-ZFP commit: $(git -C "$H5Z_ZFP_DIR" rev-parse HEAD)"
